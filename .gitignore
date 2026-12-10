@@ -1,0 +1,43 @@
+# Local prompts can contain credentials; preserve locally, never stage.
+/prompts/
+
+# Secrets and local configuration (only sanitized examples are shareable).
+.env
+.env.*
+!.env.example
+!**/.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+service-account*.json
+secrets/
+
+# Dependencies, builds, tooling, and verification artifacts.
+node_modules/
+dist/
+build/
+bin/
+vendor/
+coverage/
+playwright-report/
+test-results/
+output/
+*.test
+*.out
+*.log
+*.tsbuildinfo
+.cache/
+.vite/
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Local database state, exports, and private uploads.
+*.dump
+*.sql.gz
+backups/
+uploads/
+.supabase/
