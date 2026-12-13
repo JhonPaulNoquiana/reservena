@@ -1,0 +1,14 @@
+# Opt-in hosted connection overlay. Never use the previously exposed credential.
+# Copy the template to .local/database.env; supply rotated Dashboard values there.
+services:
+  backend:
+    env_file:
+      - path: ./.local/database.env
+        format: raw
+    volumes:
+      - type: bind
+        source: ${DATABASE_CA_HOST_PATH:?Set the path to the official Supabase CA file}
+        target: /run/certs/supabase-ca.crt
+        read_only: true
+        bind:
+          create_host_path: false

@@ -1,12 +1,12 @@
 # Incremental implementation roadmap
 
-Exactly 20 scoped commits are proposed. Commit 01 is documentation/configuration only. Commits 02Ã¢â‚¬â€œ20 describe future work and do not authorize its execution. Each milestone requires its own review and relevant checks; commit boundaries can be refined with explicit scope agreement. No dependency versions are invented here.
+Exactly 20 scoped milestones are retained. Commit 01 established documentation; Commit 02 implemented the application foundation. Commit 03 adds locally tested secure PostgreSQL connectivity and readiness; hosted verification remains blocked. Commit 04 and later remain future work and are not authorized by this roadmap.
 
 | Commit | Scope | Depends on | Acceptance criteria |
 | --- | --- | --- | --- |
 | 01 | Product documentation and architecture | None | Required documents/configuration exist; links/diagrams/consistency checked, secrets excluded, no scaffold/migrations installed. |
 | 02 | Application foundation implemented locally (remote CI unverified) | 01 | Verify compatible stable tool versions; initialize React/Vite strict TS and Go modules, local scripts and basic CI; lint/type checks/tests/build pass on clean checkout. No feature claims. |
-| 03 | Local infrastructure and API contract foundation (remaining future work) | 02 | Two-service Compose, config validation, redacted logs and liveness moved into authorized Commit 02. Database connectivity/readiness and OpenAPI remain future; do not assume authority to access hosted infrastructure. |
+| 03 | Secure PostgreSQL connectivity (local; hosted pending) | 02 | pgxpool, verified TLS, dbcheck, independent readiness, isolated TLS/outage/recovery/race tests and CI configuration. Hosted acceptance needs rotated credentials, official CA, authorization and actual SELECT 1. No schema/migrations. |
 | 04 | Database baseline and isolation | 03 | Reviewed Goose baseline, sqlc pipeline, roles/RLS/composite tenant keys and integrity guards tested against disposable PostgreSQL; migration impact/rollback documented. External application requires separate authorization. |
 | 05 | Identity, memberships and RBAC | 04 | Supabase JWT claims/rotation tests; live tenant membership/platform grants, deny-default permissions and last-owner protection pass negative tests. |
 | 06 | Business onboarding and activation | 05 | Draft/review/activation/suspension and slug rules implemented with audited authorization; no inactive business can accept bookings. |

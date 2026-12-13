@@ -1,6 +1,7 @@
 package config
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -62,7 +63,7 @@ func TestProductionRequiresExplicitHTTPSOrigins(t *testing.T) {
 		}
 		return ""
 	})
-	if err != nil || len(c.AllowedOrigins) != 2 {
-		t.Fatalf("valid production configuration rejected: %v", err)
+	if len(c.AllowedOrigins) != 2 || err == nil || !strings.Contains(err.Error(), "database connectivity is required") {
+		t.Fatalf("valid origins must advance to the new required-database gate: %v", err)
 	}
 }

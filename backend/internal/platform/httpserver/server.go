@@ -16,10 +16,15 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-func Router(c config.Config, logger *slog.Logger) http.Handler {
+func Router(c config.Config, logger *slog.Logger, checks ...func(context.Context) error) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID, middleware.Security, middleware.Observe(logger), middleware.Recover(logger), middleware.CORS(c.AllowedOrigins))
 	r.Get("/api/v1/health", health.Handler(c.AppName))
+	var check func(context.Context) error
+	if len(checks) > 0 {
+		check = checks[0]
+	}
+	r.Get("/api/v1/ready", health.Readiness(check, c.Database.PingTimeout))
 	r.NotFound(func(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusNotFound, "not_found", "The requested resource was not found.")
 	})

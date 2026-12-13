@@ -7,3 +7,8 @@ coverage
 *.test
 *.out
 *.log
+secrets
+.local
+*.pem
+*.crt
+*.key

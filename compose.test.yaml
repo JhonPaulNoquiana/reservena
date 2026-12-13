@@ -1,0 +1,56 @@
+name: reservena-integration
+services:
+  fixtures:
+    image: reservena-integration-runner
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.test
+    command: [/usr/local/bin/test-fixtures]
+    read_only: true
+    volumes:
+      - fixtures:/fixtures
+    networks: [isolated]
+  postgres-test:
+    image: postgres:17.7-bookworm@sha256:86e0b703649d7a792bd9243ee28afc9d8f7c6b2b5638077c9d6882d4d472bbfd
+    depends_on:
+      fixtures:
+        condition: service_completed_successfully
+    environment:
+      POSTGRES_USER: reservena_test
+      POSTGRES_DB: reservena_isolated_test
+      POSTGRES_PASSWORD_FILE: /fixtures/password
+      POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+    command: [postgres, -c, ssl=on, -c, ssl_cert_file=/fixtures/server.crt, -c, ssl_key_file=/fixtures/server.key]
+    volumes:
+      - fixtures:/fixtures:ro
+    tmpfs:
+      - /var/lib/postgresql/data
+    networks: [isolated]
+    healthcheck:
+      test: [CMD, pg_isready, -U, reservena_test, -d, reservena_isolated_test]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+  runner:
+    image: reservena-integration-runner
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.test
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      RESERVENA_INTEGRATION: isolated-compose
+    volumes:
+      - fixtures:/fixtures:ro
+    tmpfs:
+      - /tmp:exec,mode=1777
+    networks: [isolated]
+    depends_on:
+      postgres-test:
+        condition: service_healthy
+volumes:
+  fixtures:
+networks:
+  isolated:
+    internal: true

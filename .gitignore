@@ -1,11 +1,16 @@
-# Original local prompts may contain credentials; never stage them.
+
+
+# Local prompts may contain credentials; never stage them.
 /prompts/
+/.local/
+*.crt
 
 # Secrets and local configuration (only sanitized examples are shareable).
 .env
 .env.*
 !.env.example
 !**/.env.example
+!**/.env.database.example
 *.pem
 *.key
 *.p12
@@ -25,6 +30,7 @@ playwright-report/
 test-results/
 output/
 *.test
+!**/Dockerfile.test
 *.out
 *.log
 *.tsbuildinfo

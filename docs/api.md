@@ -10,7 +10,11 @@
 
 `service` defaults to `APP_NAME=reservena-api`. The ReserveNa development indicator deliberately accepts this expected service identifier only; changing APP_NAME is not a supported way to rename this frontend's backend. This checks application liveness only, never database readiness. CORS permits exact configured origins, GET preflights and Content-Type/X-Request-ID request headers, without browser credentials. Unknown routes return JSON problem 404; unsupported health methods (including HEAD) return JSON problem 405 with `Allow: GET`. Recovery returns a redacted JSON problem 500. Problems include `type`, `title`, `status`, `code`, `detail`, `request_id`, with `application/problem+json; charset=utf-8` and no-store.
 
-The remaining inventory and domain conventions below are planned. `/health/live`, `/health/ready`, OpenAPI and every business route are deferred; Commit 02's versioned endpoint is the authorized liveness contract.
+## Implemented: readiness (Commit 03)
+
+`GET /api/v1/ready` is public and independent of liveness. A successful bounded database Ping returns 200 and the success envelope `{"data":{"status":"ready"},"request_id":"..."}`. Explicitly disabled development returns problem 503 with code `database_disabled` and detail `Database connectivity is disabled.`; enabled database failure/timeout returns problem 503 with code `not_ready` and detail `The service is not ready.`. The error response follows the existing problem convention rather than inventing a second error envelope. All three states set Cache-Control: no-store; success uses application/json and failures use application/problem+json, both UTF-8. No hostname, identity, connection count, certificate or driver error is returned. Health stays 200 during a database outage. Readiness does not yet validate an application schema.
+
+The separate /health/live and /health/ready aliases, OpenAPI and every business route remain deferred. The two implemented versioned routes are the current operational contract.
 
 Version all business endpoints under `/api/v1`. Publish an OpenAPI contract in a later milestone; the future inventory is not an executable specification. Go owns all writes and sanitized public reads. Use HTTPS outside local development.
 

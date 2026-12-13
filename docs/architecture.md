@@ -4,9 +4,15 @@
 
 The monorepo has a React/Vite SPA and Go/Chi HTTP service. React Router centralizes welcome/not-found routes with safe route errors and a root error boundary. TanStack Query owns development health checks; the centralized fetch client validates JSON with Zod, supports cancellation/timeouts and performs no automatic retries. React Hook Form and its Zod resolver are installed for future forms; no business forms are implemented. Strict TypeScript, Tailwind v4 tokens, an official shadcn Button foundation and self-hosted Manrope implement [DESIGN.md](../DESIGN.md).
 
-Go uses explicit environment configuration, slog JSON logs, request IDs, security/body-limit/CORS/recovery middleware and signal-driven bounded graceful shutdown. The only endpoint is `/api/v1/health`, a fast no-store liveness response. There are no database, tenant, Auth, Storage, worker, notification or reservation integrations yet. Speculative domain directories were not created.
+Go uses explicit environment configuration, slog JSON logs, request IDs, security/body-limit/CORS/recovery middleware and signal-driven bounded graceful shutdown. The original `/api/v1/health` remains a fast no-store liveness response; readiness is added below. Commit 03 now provides database connectivity; tenant, Auth, Storage, worker, notification and reservation integrations remain future work. Speculative domain directories were not created.
 
 Development uses two non-root Docker services with loopback-only published ports, source bind mounts, dependency/build volumes, read-only root filesystems and dropped capabilities. Vite hot reload works through the frontend mount; `docker compose up --watch` enables backend source-triggered restart and compilation. CI has separate local-equivalent frontend/backend checks and no deployment. The target architecture below remains a plan, not current runtime behavior.
+
+## Commit 03 connectivity implementation
+
+Validated configuration constructs one pgxpool before the HTTP listener starts when enabled. TLS roots, hostname, allowed endpoint, pool bounds and timeouts are explicit; errors are redacted before crossing the infrastructure boundary. Liveness stays independent. Readiness calls the injected bounded Ping function; dbcheck performs SELECT 1 and actual client TLS verification. HTTP drains before the pool closes, including startup-listener failure cleanup. Disabled development is allowed and reports not ready; production/staging cannot disable the database.
+
+The intended hosted route is the Dashboard Session Pooler on 5432, with explicit direct mode supported and no Transaction Pooler fallback. Hosted access is not verified or authorized in this task. A separate isolated Compose network tests the real driver against TLS PostgreSQL, with generated credentials and certificate-negative cases. There are no application tables, migrations or changes to business-domain boundaries. See [connection contract](database-connectivity.md).
 
 ## Decisions and system context
 

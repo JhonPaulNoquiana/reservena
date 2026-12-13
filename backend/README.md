@@ -1,19 +1,23 @@
-# ReserveNa Go API
+# ReserveNa Go backend
 
-Commit 02 implements one public liveness endpoint, configuration, HTTP middleware and graceful shutdown. No database/Goose/sqlc/pgx/Auth/tenant packages or speculative empty domain directories exist.
+Commit 03 adds certificate-verified PostgreSQL connectivity to the existing Chi API. Module: `github.com/JhonPaulNoquiana/reservena/backend`; Go 1.27.5; Chi v5.5.0; pgx/v5 v5.13.0 with go.mod/go.sum pinning transitive dependencies. No ORM, schema, migration, role provisioning or business implementation exists. Goose/sqlc remain Commit 04.
 
-Module: `github.com/JhonPaulNoquiana/reservena/backend`. Go 1.27.5; only external dependency: Chi v5.5.0. Versions are recorded in go.mod/go.sum. Packages are `cmd/api`, `internal/health`, and `internal/platform/{config,httpserver,middleware,response}`. Database code belongs to a future milestone.
+Read [database connectivity](../docs/database-connectivity.md) for the authoritative Session Pooler/TLS configuration, pool limits, environment precedence, diagnostic procedure, isolated test safeguards and hosted verification blockers. Hosted verification has not run; the exposed credential must not be reused. Default development explicitly disables database support and needs no credentials. Production/staging requires secure enabled connectivity.
 
-From this directory: `go run ./cmd/api`. Configuration reads the process environment; see [.env.example](.env.example). Defaults are nonsecret development values. APP_ENV supports development/test/staging/production; staging and production require explicit HTTPS CORS origins. HTTP durations must be positive and <=5 minutes; header timeout cannot exceed read timeout. Ports must be 1?65535. APP_NAME is a safe public service identifier; use the default `reservena-api` for this frontend.
+Packages: `cmd/api`, `cmd/dbcheck`, `internal/health` and `internal/platform/{config,database,httpserver,middleware,response}`. `internal/testsupport` and the integration-tagged `testsupport` fixture command generate synthetic short-lived test certificates/credentials only. No test secret is committed.
 
-Run `go mod tidy`, `go mod verify`, `go fmt ./...`, `gofmt -l .` (must be empty), `go vet ./...`, `go test ./...`, `go test -race ./...`, `go build -o bin/reservena-api ./cmd/api`.
+From this directory, native development: set HTTP_PORT=18080 in the environment, then `go run ./cmd/api`. Go does not load .env files automatically. [.env.example](.env.example) lists current settings; [.env.database.example](.env.database.example) is a blank opt-in template, never a working credential. Existing frontend Docker/native startup and hot reload are documented in [README](../README.md).
 
-If Go is absent, this exact PowerShell command from the repository root runs the Linux toolchain and race detector without installing anything on the host:
+Verification: `go mod tidy`, `go mod verify`, `go vet ./...`, `go test ./...`, `go test -race ./...`; format with `gofmt -w .` and require `gofmt -l .` to be empty. `go fmt ./...` alone does not include the build-tagged fixture command, so verify every Go file. Build both `go build -o bin/reservena-api ./cmd/api` and `go build -o bin/reservena-dbcheck ./cmd/dbcheck`. No generated binaries belong in Git.
+
+When native Go is unavailable, this PowerShell command from the repository root runs the verified Linux toolchain, including race detection, without global installations:
 
 ```powershell
-docker run --rm --mount "type=bind,source=${PWD}/backend,target=/app" -w /app golang:1.27.5-bookworm sh -c 'go mod tidy && go mod verify && go fmt ./... && gofmt -l . > /tmp/gofmt-files && test ! -s /tmp/gofmt-files && go vet ./... && go test ./... && go test -race ./... && go build -o /tmp/reservena-api ./cmd/api'
+docker run --rm --mount "type=bind,source=${PWD}/backend,target=/app" -w /app golang:1.27.5-bookworm sh -c 'go mod tidy && go mod verify && gofmt -w . && gofmt -l . > /tmp/gofmt-files && test ! -s /tmp/gofmt-files && go vet ./... && go test ./... && go test -race ./... && go build -o /tmp/reservena-api ./cmd/api && go build -o /tmp/reservena-dbcheck ./cmd/dbcheck'
 ```
 
-The container's /tmp build output is temporary and is not executed. The Compose runtime binary lives on its executable build-cache volume, preserving the no-exec temporary filesystem. Docker Compose startup and hot reload are documented in [deployment](../docs/deployment.md). The API `healthcheck` subcommand probes loopback port 8080, the fixed Compose internal port; it is intended for this development container only.
+Run the opt-in isolated suite from the root using `bash backend/scripts/test-integration.sh` (on Windows invoke the installed Git Bash executable as documented in the root README). It requires no Supabase credential and generates all test secrets at runtime. The test image is development-only; no PostgreSQL test port is published. Unit/default tests never require a database or internet once dependencies are installed.
 
-HTTP tests cover liveness JSON/cache/security headers, unknown routes, 405/Allow, CORS, request IDs/redaction, panic recovery, body limits and shutdown. No real credentials or hosted services are involved. Request logs contain route patterns, not raw paths/query strings, bodies, authorization/cookie headers or forwarded IP values.
+GET /api/v1/health remains liveness 200 independently of database availability. GET /api/v1/ready is 200 only when a bounded database ping succeeds; disabled development returns problem 503/database_disabled, and enabled outages return problem 503/not_ready. Main wires one pool, verifies startup, drains HTTP and then closes the pool within a bounded wait. Pool.Close reports shutdown_timeout if a future caller retains a lease; every acquisition must be released. Runtime SQL defaults to read-only for this milestone; least-privilege roles remain a production gate, not an implemented claim.
+
+`go run ./cmd/dbcheck` loads the full validated configuration, connects, executes SELECT 1 and inspects actual client TLS state. It never prints DSNs, project identifiers, certificate contents or driver errors. Configuration says what policy is required; successful transport/query checks establish what actually happened. The Compose healthcheck subcommand probes the API's internal 8080 liveness port and does not imply database readiness.

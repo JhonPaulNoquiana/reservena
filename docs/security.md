@@ -1,6 +1,12 @@
 # Security and privacy plan
 
-Commit 02 implements and tests local HTTP configuration, exact CORS, request IDs, redacted logging, safe errors, body limits and container restrictions. Authentication, tenant authorization, database grants/RLS and storage policies below remain planned and have not been deployed or tested. No hosted infrastructure was accessed.
+Commit 03 adds explicit certificate/hostname-verified pgxpool connectivity, no TLS/host fallbacks, rejection of ambient libpq overrides, bounded readiness, redacted database failures and an isolated TLS test environment to Commit 02 HTTP controls. Authentication, tenant authorization, database grants/RLS and storage policies below remain planned and have not been deployed or tested. No hosted infrastructure was accessed.
+
+## Implemented database boundary
+
+See the [connectivity security contract](database-connectivity.md). Enabled settings require an exact approved host, encoded URL, verify-full and an explicit CA. There is no plaintext option, including in tests. Database secrets enter only through ignored environment files or approved mechanisms, never arguments, VITE settings or build layers. The isolated test network accepts no hosted URL and generates its credentials and CA at runtime. Client-to-endpoint TLS is verified independently of provider-side transport. DSNs/identities are excluded from errors and logs; no hosted credential was used.
+
+Current read-only sessions and passing TLS tests do not establish least-privilege grants, RLS or production readiness. Runtime/migration role provisioning and schema migrations remain future security work. Owner-managed rotation, official CA and explicit authorization are mandatory before a hosted diagnostic; do not copy owner-supplied project identifiers into docs or fixtures.
 
 ## Threat model
 

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"github.com/JhonPaulNoquiana/reservena/backend/internal/platform/config"
+	"github.com/JhonPaulNoquiana/reservena/backend/internal/platform/database"
 	"github.com/JhonPaulNoquiana/reservena/backend/internal/platform/httpserver"
 )
 
@@ -32,7 +34,7 @@ func main() {
 	}
 }
 
-func run() error {
+func run() (result error) {
 	c, err := config.Load(os.Getenv)
 	if err != nil {
 		return err
@@ -40,12 +42,25 @@ func run() error {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: c.LogLevel}))
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	var check func(context.Context) error
+	if c.Database.Enabled {
+		pool, err := database.Open(ctx, c.Database)
+		if err != nil {
+			return err
+		}
+		check = pool.Ping
+		defer func() {
+			closeCtx, cancel := context.WithTimeout(context.Background(), c.ShutdownTimeout)
+			defer cancel()
+			result = errors.Join(result, pool.Close(closeCtx))
+		}()
+	}
 	listener, err := net.Listen("tcp", c.Address())
 	if err != nil {
 		return err
 	}
 	logger.Info("application_started", "service", c.AppName, "environment", c.Environment)
-	if err := httpserver.Serve(ctx, httpserver.New(c, httpserver.Router(c, logger)), listener, c); err != nil {
+	if err := httpserver.Serve(ctx, httpserver.New(c, httpserver.Router(c, logger, check)), listener, c); err != nil {
 		return err
 	}
 	logger.Info("application_stopped")

@@ -9,9 +9,12 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/JhonPaulNoquiana/reservena/backend/internal/platform/database"
 )
 
 type Config struct {
+	Database                                                                   database.Config
 	AppName, Environment, Host                                                 string
 	Port                                                                       int
 	ReadTimeout, ReadHeaderTimeout, WriteTimeout, IdleTimeout, ShutdownTimeout time.Duration
@@ -89,6 +92,10 @@ func Load(lookup func(string) string) (Config, error) {
 			return c, fmt.Errorf("CORS_ALLOWED_ORIGINS requires HTTPS outside development/test")
 		}
 		c.AllowedOrigins = append(c.AllowedOrigins, origin)
+	}
+	c.Database, err = database.Load(lookup, c.Environment)
+	if err != nil {
+		return c, err
 	}
 	return c, nil
 }

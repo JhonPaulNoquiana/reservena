@@ -1,0 +1,8 @@
+FROM golang:1.27.5-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f
+WORKDIR /app
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN go build -o /usr/local/bin/reservena-api ./cmd/api && go build -o /usr/local/bin/reservena-dbcheck ./cmd/dbcheck && go build -tags=integration -o /usr/local/bin/test-fixtures ./testsupport
+ENV GOCACHE=/tmp/go-build
+CMD ["go", "test", "-tags=integration", "-race", "-count=1", "-json", "./..."]

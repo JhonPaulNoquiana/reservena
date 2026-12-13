@@ -1,4 +1,8 @@
-# Database design (proposed; no schema implemented)
+# Database connectivity and proposed design
+
+## Implemented connectivity (Commit 03)
+
+[database-connectivity.md](database-connectivity.md) defines pgxpool, Session Pooler selection, TLS/hostname validation, configuration, diagnostics, lifecycle and isolated integration testing. Local TLS verification is distinct from hosted Supabase verification, which remains blocked. No application schema, roles, grants, migrations or business SQL are implemented. The entity/constraint/concurrency plan below remains future work for separately authorized milestones.
 
 Use Supabase PostgreSQL with Goose migrations and sqlc parameterized queries. This document defines intended invariants; it is not evidence that constraints, RLS or roles currently exist.
 
@@ -89,4 +93,4 @@ Goose will own numbered reviewed migrations; sqlc owns generated query bindings.
 
 Each migration documents impact, rollback feasibility, data-loss risk and application compatibility. Prefer forward fixes for destructive or data-transforming changes; never blindly run down migrations in production. Local rollback tests use disposable databases only. Production recovery needs explicit authorization and the [deployment runbook](deployment.md).
 
-Required future integration tests: cross-tenant FKs/RLS and denied Data API writes; invalid status/amount/capacity rejection through direct runtime SQL; simultaneous creation at capacity; multi-bucket all-or-nothing allocation; duplicate keys/intents; cancelled/expired release exactly once; proof/expiry races at equality; staff revocation/suspension races; counter reconciliation; worker restart; migration up/rollback compatibility and backup restoration. No database or migrations are touched in Commit 01.
+Required future integration tests: cross-tenant FKs/RLS and denied Data API writes; invalid status/amount/capacity rejection through direct runtime SQL; simultaneous creation at capacity; multi-bucket all-or-nothing allocation; duplicate keys/intents; cancelled/expired release exactly once; proof/expiry races at equality; staff revocation/suspension races; counter reconciliation; worker restart; migration up/rollback compatibility and backup restoration. Commit 03 uses only SELECT-based local connectivity tests and ephemeral test files; no application database schema or hosted data is touched.

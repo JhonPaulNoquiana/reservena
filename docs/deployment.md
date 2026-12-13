@@ -1,15 +1,15 @@
 # Development and deployment
 
-## Implemented local environment (Commit 02)
+## Implemented local environment (Commit 03)
 
-The local runtime consists of frontend and backend only. There are no database, Redis, broker or cloud resources. The Go HTTP service has liveness only; every production topology and recovery procedure later in this document is planned.
+Default development remains frontend/backend only with database support disabled. A separate opt-in Compose file runs disposable TLS PostgreSQL for integration testing. No Redis, brokers or cloud resources are created. The API now has independent liveness/readiness. Hosted access remains blocked; production deployment and schema recovery are future work. See [database connectivity](database-connectivity.md) for the complete secure connection contract.
 
 Prerequisites: Git, Node 24.x >=24.13.0/npm 11.x, Go 1.27.5 (or its Docker image), Docker Engine/Desktop and Compose >=2.32 for optional watch restart. Verification used Windows PowerShell, Node 24.13.0, npm 11.12.1, Docker Engine 29.3.1/Compose 5.1.1, and Linux Go 1.27.5 with race detection. Dev base images pin Node 24.24.0 and Go 1.27.5 with immutable digests. Docker images are development environments, not hardened production release images.
 
 From the root:
 
 ```powershell
-docker compose config
+docker compose config --quiet
 docker compose build
 docker compose up -d
 docker compose ps
@@ -18,12 +18,12 @@ docker compose logs --tail 30
 docker compose down
 ```
 
-Open http://localhost:5173 and inspect http://localhost:8080/api/v1/health. When 8080 is occupied (as on the verified machine), preserve the unrelated service and use:
+Open http://localhost:5173 and inspect http://localhost:18080/api/v1/health. Host 8080 is occupied by an unrelated service; Compose now defaults to host 18080/internal 8080. Preserve that service. These optional overrides select the same ports:
 
 ```powershell
 $env:BACKEND_PORT = '18080'
 $env:VITE_API_BASE_URL = 'http://localhost:18080/api/v1'
-docker compose config
+docker compose config --quiet
 docker compose up -d --build
 ```
 
@@ -39,7 +39,7 @@ The root [.env.example](../.env.example) lists only Compose interpolation inputs
 
 | Variables | Scope and validation |
 | --- | --- |
-| FRONTEND_PORT, BACKEND_PORT | Compose host port overrides, defaults 5173/8080; internal container ports stay fixed |
+| FRONTEND_PORT, BACKEND_PORT | Compose host port overrides, defaults 5173/18080; internal container ports stay fixed |
 | VITE_API_BASE_URL | Only allowed VITE key; dev default http://localhost:8080/api/v1; explicit HTTPS URL required for non-development builds; no credentials/query/fragment |
 | APP_NAME, APP_ENV | Safe lowercase public service identifier (default `reservena-api`); development/test/staging/production only |
 | HTTP_HOST, HTTP_PORT | IP/localhost bind host; port 1?65535; development defaults 127.0.0.1:8080, Compose 0.0.0.0:8080 |
@@ -48,7 +48,17 @@ The root [.env.example](../.env.example) lists only Compose interpolation inputs
 | CORS_ALLOWED_ORIGINS | Exact comma-separated HTTP(S) origins, no wildcard/credentials/path/query/fragment; staging/production requires explicit HTTPS origins |
 | LOG_LEVEL | debug/info/warn/error; defaults info; slog JSON output excludes secrets/request bodies/query values |
 
-Future database/Auth/Storage/mail/payment settings were removed from the active examples because they are not consumed by this implementation. Introduce them only with the relevant milestone, validation and secret-handling review. No database credential is required. The original credential-bearing prompt stays ignored and is never copied into images/build contexts.
+Database settings now appear in the backend example and the blank opt-in database template. Auth/Storage/mail/payment remain future settings. Default development still requires no credential. An enabled production database requires a validated exact host, rotated credential and official CA, as described in the connectivity contract. The original credential-bearing prompt stays ignored and is never copied into images/build contexts.
+
+## Database configuration and test environment
+
+Use only DATABASE_* settings; ambient libpq settings and unapproved URL options are rejected. Production/staging requires secure connectivity. Pool defaults are max 5/min 0, connect 5s, ping 3s, lifetime 30m, idle 5m and health check 1m. Full precedence, bounds and failure handling are in [database-connectivity.md](database-connectivity.md).
+
+The opt-in compose.database.yaml reads ignored .local/database.env in raw format and binds only DATABASE_CA_HOST_PATH to /run/certs/supabase-ca.crt, read-only, with source auto-creation disabled. The host and container paths differ deliberately. Do not print resolved Compose config or env-file contents. Do not run the hosted overlay until the owner confirms rotation, supplies the official CA and explicitly authorizes the read-only check. No real CA or hosted URL is included in this repository.
+
+Run `bash backend/scripts/test-integration.sh` from the root (Windows: invoke through the installed Git Bash executable). It builds a pinned runner, generates random credentials/certificates, starts private TLS PostgreSQL on an internal network with no published port, runs Go integration/race tests, then removes only its dedicated test containers/network/fixture volume. It accepts no hosted database URL. The suite covers TLS negatives, query/acquisition/cancellation/timeouts, authentication, outage/recovery, diagnostics and process lifecycle without application tables. See the connection contract for exact commands.
+
+Liveness /api/v1/health remains 200 during database outages. Readiness /api/v1/ready is 200 only for a successful bounded ping; disabled default development is problem 503/database_disabled, and an enabled outage is problem 503/not_ready. Both routes are no-store. Default container healthchecks remain liveness-based and do not imply database readiness.
 
 ## Local verification and production build
 
@@ -58,11 +68,11 @@ Troubleshooting: a Vite overlay means a module/build failure even if the contain
 
 ## GitHub Actions (configured, not executed remotely)
 
-[ci.yml](../.github/workflows/ci.yml) triggers on main pushes and PRs to main. Separate jobs use Node 24.24.0 and go.mod's Go 1.27.5, dependency caching, contents:read, timeouts and verified SHA-pinned official checkout/setup actions. Frontend runs npm ci, formatting, lint, typecheck, tests and build. Backend verifies/tidies modules, checks gofmt, runs vet/tests/race and builds outside source. No secrets or deployment jobs are configured. Passing local equivalents is not evidence of a GitHub run.
+[ci.yml](../.github/workflows/ci.yml) triggers on main pushes and PRs to main. Separate frontend/backend jobs use Node 24.24.0 and go.mod's Go 1.27.5, dependency caching, contents:read, timeouts and verified SHA-pinned official checkout/setup actions. Frontend runs npm ci, formatting, lint, typecheck, tests and build. Backend verifies/tidies modules, checks gofmt, runs vet/tests/race and builds outside source. The database-integration job uses the isolated script and no real secrets. No deployment jobs are configured. Passing local equivalents is not evidence of a GitHub run.
 
 ## Future production environment and release gates
 
-Proposed production topology: static frontend/CDN, Go API, managed Supabase PostgreSQL/Auth/private Storage and transactional email. Provider/region, plan, pooler compatibility, costs and credentials remain undecided; nothing has been provisioned. Business modules and a durable worker are future. Readiness will later check a compatible database schema; current `/api/v1/health` proves process liveness only.
+Proposed production topology: static frontend/CDN, Go API, managed Supabase PostgreSQL/Auth/private Storage and transactional email. Provider/region, plan, pooler compatibility, costs and credentials remain undecided; nothing has been provisioned. Business modules and a durable worker are future. Readiness now checks database connectivity only; schema compatibility remains future migration work. `/api/v1/health` proves process liveness only.
 
 Before authorized production setup, require verified database/provider TLS, bounded pools/timeouts, exact Auth redirects/CORS, secret-manager ownership, private proof policies, safe file scanning and monitored backups. Use trusted proxy forwarding only; arbitrary X-Forwarded headers must never grant identity or IP trust. Configure HTTPS and browser CSP/security headers at static hosting/proxy, HSTS after TLS/hostname verification, redacted metrics/logs and alerts for API errors/latency, capacity conflicts, overdue holds, mail retries and storage growth. Current API security headers do not configure a separate static hosting provider.
 
