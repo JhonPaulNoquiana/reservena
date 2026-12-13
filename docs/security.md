@@ -1,6 +1,6 @@
 # Security and privacy plan
 
-Commit 01 documents intended controls only. No authentication, authorization, database grants, RLS, storage policies or operational controls have been deployed or tested.
+Commit 02 implements and tests local HTTP configuration, exact CORS, request IDs, redacted logging, safe errors, body limits and container restrictions. Authentication, tenant authorization, database grants/RLS and storage policies below remain planned and have not been deployed or tested. No hosted infrastructure was accessed.
 
 ## Threat model
 
@@ -64,7 +64,7 @@ Test JWT forgery/claims/rotation/outage; every role and tenant boundary; direct 
 
 ## Official references (reviewed 2026-12-10)
 
-- [Supabase JWT signing keys](https://supabase.com/docs/guides/auth/signing-keys) — verification and key-rotation guidance.
-- [Supabase Data API security](https://supabase.com/docs/guides/api/securing-your-api) — grants, RLS and exposed-schema controls.
-- [Data Privacy Act of 2012](https://privacy.gov.ph/data-privacy-act/) and [implementing rules](https://privacy.gov.ph/implementing-rules-regulations-data-privacy-act-2012/) — accountability and privacy obligations.
-- [NPC breach reporting](https://privacy.gov.ph/pips-and-pics/breach-reporting/) — notification assessment and process.
+- [Supabase JWT signing keys](https://supabase.com/docs/guides/auth/signing-keys) â€” verification and key-rotation guidance.
+- [Supabase Data API security](https://supabase.com/docs/guides/api/securing-your-api) â€” grants, RLS and exposed-schema controls.
+- [Data Privacy Act of 2012](https://privacy.gov.ph/data-privacy-act/) and [implementing rules](https://privacy.gov.ph/implementing-rules-regulations-data-privacy-act-2012/) â€” accountability and privacy obligations.
+- [NPC breach reporting](https://privacy.gov.ph/pips-and-pics/breach-reporting/) â€” notification assessment and process.

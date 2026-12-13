@@ -2,7 +2,7 @@
 
 ## Scope and source of truth
 
-ReserveNa is a commercial multi-tenant reservation SaaS for Cebu City food businesses. Read [requirements](docs/requirements.md), [architecture](docs/architecture.md), and the affected domain documents first. All product capabilities remain planned at Commit 01. Follow the currently authorized milestone only; the [roadmap](docs/roadmap.md) does not authorize executing subsequent commits.
+ReserveNa is a commercial multi-tenant reservation SaaS for Cebu City food businesses. Read [requirements](docs/requirements.md), [architecture](docs/architecture.md), [UI.md](UI.md) for UI/UX, and the affected domain documents first. Commit 02 implements the React welcome page and Go liveness API, tests, development containers and CI configuration. All business capabilities remain planned. Follow the currently authorized milestone only; the [roadmap](docs/roadmap.md) does not authorize executing subsequent commits.
 
 ## Architecture and conventions
 
@@ -23,6 +23,8 @@ ReserveNa is a commercial multi-tenant reservation SaaS for Cebu City food busin
 - Do not install dependencies, generate scaffolds, run migrations, modify external databases, provision cloud resources, or deploy without authorization for that milestone. Never retry a previously blocked recursive staging cleanup or bypass hooks/trust controls.
 
 ## Verification and commit discipline
+
+Frontend commands (in `frontend/`): `npm ci`, `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm run test:run`, `npm run build`. Builds require an explicit HTTPS `VITE_API_BASE_URL`; a non-routable example is sufficient for offline build verification. Use `npm run format` to apply formatting. Backend commands (in `backend/`): `go mod tidy`, `go mod verify`, `go fmt ./...`, `go vet ./...`, `go test ./...`, `go test -race ./...`, `go build -o bin/reservena-api ./cmd/api`; verify `gofmt -l .` is empty. Use the pinned Go Docker image when the host toolchain is absent. See [deployment](docs/deployment.md) for Windows/Docker commands and port overrides. The sole implemented endpoint is `GET /api/v1/health`; it proves liveness only. Do not add database readiness or authentication in this milestone.
 
 Use the smallest relevant checks that establish correctness. Backend changes require meaningful unit/integration coverage, including tenant boundaries, concurrency, rollback and idempotency. Frontend changes require lint/types/tests/build and actual browser checks of the changed flows, responsive widths (375, 390, 768, 1024, 1280, 1440, 1920), keyboard behavior, console and request failures. Document skipped/unavailable checks honestly; do not claim a full WCAG audit from focused checks.
 

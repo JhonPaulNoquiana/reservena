@@ -1,4 +1,4 @@
-# Local prompts can contain credentials; preserve locally, never stage.
+# Original local prompts may contain credentials; never stage them.
 /prompts/
 
 # Secrets and local configuration (only sanitized examples are shareable).
@@ -41,3 +41,5 @@ Thumbs.db
 backups/
 uploads/
 .supabase/
+*.tmp
+*.exe

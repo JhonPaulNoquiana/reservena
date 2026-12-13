@@ -1,0 +1,66 @@
+name: reservena
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      APP_ENV: development
+      HTTP_HOST: 0.0.0.0
+      HTTP_PORT: 8080
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173}
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
+    volumes:
+      - ./backend:/app:ro
+      - go_modules:/cache/mod
+      - go_build:/cache/build
+    tmpfs:
+      - /tmp:mode=1777
+    stop_grace_period: 15s
+    healthcheck:
+      test: [CMD, /cache/build/reservena-api, healthcheck]
+      interval: 10s
+      timeout: 3s
+      start_period: 90s
+      retries: 3
+    develop:
+      watch:
+        - action: restart
+          path: ./backend
+          ignore: ["**/*_test.go", README.md, .env.example]
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8080/api/v1}
+      DOCKER_WATCH_POLLING: "true"
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-5173}:5173"
+    volumes:
+      - ./frontend:/app
+      - frontend_modules:/app/node_modules
+    tmpfs:
+      - /tmp:mode=1777
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:5173').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      start_period: 20s
+      retries: 3
+volumes:
+  frontend_modules:
+  go_modules:
+  go_build:

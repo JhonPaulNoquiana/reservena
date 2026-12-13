@@ -1,4 +1,12 @@
-# Architecture (planned)
+# Architecture
+
+## Implemented in Commit 02
+
+The monorepo has a React/Vite SPA and Go/Chi HTTP service. React Router centralizes welcome/not-found routes with safe route errors and a root error boundary. TanStack Query owns development health checks; the centralized fetch client validates JSON with Zod, supports cancellation/timeouts and performs no automatic retries. React Hook Form and its Zod resolver are installed for future forms; no business forms are implemented. Strict TypeScript, Tailwind v4 tokens, an official shadcn Button foundation and self-hosted Manrope implement [DESIGN.md](../DESIGN.md).
+
+Go uses explicit environment configuration, slog JSON logs, request IDs, security/body-limit/CORS/recovery middleware and signal-driven bounded graceful shutdown. The only endpoint is `/api/v1/health`, a fast no-store liveness response. There are no database, tenant, Auth, Storage, worker, notification or reservation integrations yet. Speculative domain directories were not created.
+
+Development uses two non-root Docker services with loopback-only published ports, source bind mounts, dependency/build volumes, read-only root filesystems and dropped capabilities. Vite hot reload works through the frontend mount; `docker compose up --watch` enables backend source-triggered restart and compilation. CI has separate local-equivalent frontend/backend checks and no deployment. The target architecture below remains a plan, not current runtime behavior.
 
 ## Decisions and system context
 

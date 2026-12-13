@@ -1,6 +1,18 @@
-# REST API plan (not implemented)
+# REST API contract and plan
 
-Version all business endpoints under `/api/v1`. Publish an OpenAPI contract in a later milestone; this file is the proposed endpoint inventory, not an executable specification. Go owns all writes and sanitized public reads. Use HTTPS outside local development.
+## Implemented: liveness (Commit 02)
+
+`GET /api/v1/health` is public and returns 200 with `Content-Type: application/json; charset=utf-8`, `Cache-Control: no-store` and a validated/generated `X-Request-ID`. It uses the existing success envelope rather than introducing an unwrapped exception:
+
+```json
+{"data":{"status":"ok","service":"reservena-api"},"request_id":"example-request-02"}
+```
+
+`service` defaults to `APP_NAME=reservena-api`. The ReserveNa development indicator deliberately accepts this expected service identifier only; changing APP_NAME is not a supported way to rename this frontend's backend. This checks application liveness only, never database readiness. CORS permits exact configured origins, GET preflights and Content-Type/X-Request-ID request headers, without browser credentials. Unknown routes return JSON problem 404; unsupported health methods (including HEAD) return JSON problem 405 with `Allow: GET`. Recovery returns a redacted JSON problem 500. Problems include `type`, `title`, `status`, `code`, `detail`, `request_id`, with `application/problem+json; charset=utf-8` and no-store.
+
+The remaining inventory and domain conventions below are planned. `/health/live`, `/health/ready`, OpenAPI and every business route are deferred; Commit 02's versioned endpoint is the authorized liveness contract.
+
+Version all business endpoints under `/api/v1`. Publish an OpenAPI contract in a later milestone; the future inventory is not an executable specification. Go owns all writes and sanitized public reads. Use HTTPS outside local development.
 
 ## Authentication and permissions
 
@@ -48,7 +60,7 @@ User requests use `Authorization: Bearer <Supabase user access JWT>`; Go validat
 | PUT /admin/businesses/{businessId}/subscription | Admin; idempotency | Record manual plan/renewal/suspension |
 | GET /admin/audit-events | Admin | Audited platform investigation |
 
-Health endpoints `/health/live` and `/health/ready` sit outside API versioning and disclose no secrets. Invite redemption, auth registration and account recovery use Supabase Auth with validated redirects; they do not create implicit business membership. Implement precise subresources and schemas in OpenAPI before coding their handlers.
+Future health endpoints `/health/live` and `/health/ready` are planned outside API versioning and will disclose no secrets. Invite redemption, auth registration and account recovery use Supabase Auth with validated redirects; they do not create implicit business membership. Implement precise subresources and schemas in OpenAPI before coding their handlers.
 
 ## Request and response conventions
 

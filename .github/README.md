@@ -1,5 +1,7 @@
-# GitHub configuration (planned)
+# GitHub verification
 
-No Actions workflows are implemented yet. Future pull-request CI will run formatting, lint, strict TypeScript checks, Go tests, isolated PostgreSQL integration tests, frontend tests, production builds, OpenAPI validation, dependency/secret checks, and relevant Playwright journeys. See [deployment](../docs/deployment.md).
+[ci.yml](workflows/ci.yml) runs on main pushes and pull requests targeting main, with separate frontend/backend jobs, dependency caching, bounded runtimes, contents:read permissions and cancellation of superseded checks. Official Actions are pinned to verified release commit SHAs. It installs no deployment integration and uses no secrets.
 
-Use least-privilege workflow permissions. Never expose secrets to untrusted fork jobs. Production deployment requires an explicitly authorized release and protected environment; no pipeline may implicitly apply migrations to an external database.
+Frontend: npm ci, Prettier, ESLint, strict typecheck, Vitest and build using a public non-routable HTTPS example URL. Backend: download/verify/tidy dependencies, verify gofmt, vet, unit/HTTP tests, Linux race detector and build to runner temporary storage. Local commands match the workflow. Go 1.27.5 comes from go.mod; Node is pinned to 24.24.0.
+
+The workflow has been inspected locally but has not run on GitHub during this task. Production deployment, external database changes and repository settings changes are not configured or authorized.
