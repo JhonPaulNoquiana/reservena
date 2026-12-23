@@ -1,12 +1,12 @@
 # Security and privacy plan
 
-Commit 03 adds explicit certificate/hostname-verified pgxpool connectivity, no TLS/host fallbacks, rejection of ambient libpq overrides, bounded readiness, redacted database failures and an isolated TLS test environment to Commit 02 HTTP controls. Authentication, tenant authorization, database grants/RLS and storage policies below remain planned and have not been deployed or tested. No hosted infrastructure was accessed.
+Commit 03 added certificate and hostname verification, bounded readiness and redacted database failures. Commit 04 locally verifies application role separation, composite tenant keys and runtime RLS over the isolated TLS database. Commit 05 locally verifies asymmetric Auth, narrow profile inserts and membership checks. Hosted access and Storage policy verification remain pending.
 
 ## Implemented database boundary
 
 See the [connectivity security contract](database-connectivity.md). Enabled settings require an exact approved host, encoded URL, verify-full and an explicit CA. There is no plaintext option, including in tests. Database secrets enter only through ignored environment files or approved mechanisms, never arguments, VITE settings or build layers. The isolated test network accepts no hosted URL and generates its credentials and CA at runtime. Client-to-endpoint TLS is verified independently of provider-side transport. DSNs/identities are excluded from errors and logs; no hosted credential was used.
 
-Current read-only sessions and passing TLS tests do not establish least-privilege grants, RLS or production readiness. Runtime/migration role provisioning and schema migrations remain future security work. Owner-managed rotation, official CA and explicit authorization are mandatory before a hosted diagnostic; do not copy owner-supplied project identifiers into docs or fixtures.
+API sessions default to read-only, profile synchronization is a narrow read-write transaction, and [local role tests](database-migrations.md) verify restricted SQL access independently of that default. Owner-managed rotation, official CA and explicit authorization remain prerequisites for hosted verification.
 
 ## Threat model
 
@@ -24,6 +24,8 @@ Current read-only sessions and passing TLS tests do not establish least-privileg
 
 ## Authentication and key management
 
+See the [implemented configuration, cache policy and hosted prerequisites](authentication.md).
+
 Use Supabase Auth user access JWTs with asymmetric signing keys. Configure trusted issuer, expected audience and JWKS URL server-side; never fetch a token-provided URL or accept `none`/unexpected algorithms. Validate signature, `iss`, `aud`, `exp`, `nbf` when present, valid subject and bounded clock skew. API/publishable/secret keys are not user identity tokens. Legacy shared-secret projects require an explicitly reviewed migration/verification decision, not a silent fallback to decoding tokens.
 
 Cache JWKS per trusted issuer with bounded lifetime aligned with provider rotation guidance. A missing `kid`/unknown key triggers one rate-limited refresh with concurrent request coalescing, then fails closed. Test overlapping key rotation, stale cache, provider outage and key revocation. Never allow an outage to make unsigned/unknown-key tokens acceptable. Known keys may be used only within the configured cache validity; expiration of that validity without refresh fails closed. Emergency revocation includes cache invalidation and an operator playbook. Short-lived access tokens still have a revocation window; sensitive platform actions require current account/grant checks and MFA/step-up where supported.
@@ -34,7 +36,7 @@ For an SPA, use the supported Supabase session flow, restrictive CSP, escaped co
 
 Memberships and platform grants are server-side records. Owners/staff are scoped to a business; no global owner claim is sufficient. Default deny every action; resolve the business from the actual resource, not only the URL. Recheck membership and eligibility within sensitive mutation transactions so revocation/suspension races have defined ordering. Staff payment review is an explicit capability; Super Admin access is separate and audited.
 
-Put protected business tables/functions in a schema not exposed to Data API. Revoke `anon`, `authenticated` and PUBLIC access/default privileges. Enable and force RLS as appropriate for non-owner runtime access; use transaction-local tenant/actor settings, never connection-global state across pgx pool requests. Separate migration-owner, constrained runtime, storage integration and operational worker privileges. Runtime must have no superuser, BYPASSRLS, table ownership or DDL rights. Database functions that maintain invariants have narrow execute grants, fixed safe search paths and no unchecked cross-tenant arguments. No broad browser-callable security-definer escape hatch.
+Put protected business tables/functions in a schema not exposed to Data API. Revoke `anon`, `authenticated` and PUBLIC access/default privileges. The local baseline enables RLS for the non-owner runtime and leaves ownership with the migrator. Use transaction-local tenant context after authentication and membership checks, and keep that context off pooled sessions between transactions. Separate migration-owner, constrained runtime, storage integration and operational worker privileges. Runtime must have no superuser, BYPASSRLS, table ownership or DDL rights. Database functions that maintain invariants have narrow execute grants, fixed safe search paths and no unchecked cross-tenant arguments. No broad browser-callable security-definer escape hatch.
 
 Disable unnecessary Data API surfaces during an authorized infrastructure milestone, or explicitly restrict exposed schemas/grants. If any public read model is later exposed, prove it contains no protected data and cannot mutate underlying tables. RLS is defense in depth alongside Go checks and composite FKs. Test policies using actual runtime/browser database roles; testing as owner/service role can mask policy defects. Backend storage credentials may bypass storage RLS depending on provider capabilities: isolate them to the storage adapter and authorize every object action before provider access.
 

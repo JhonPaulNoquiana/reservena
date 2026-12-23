@@ -92,19 +92,25 @@ func CORS(origins []string) func(http.Handler) http.Handler {
 			if r.Method == http.MethodOptions && r.Header.Get("Access-Control-Request-Method") != "" {
 				w.Header().Add("Vary", "Access-Control-Request-Method")
 				w.Header().Add("Vary", "Access-Control-Request-Headers")
-				if r.Header.Get("Access-Control-Request-Method") != http.MethodGet {
+				method := r.Header.Get("Access-Control-Request-Method")
+				authPath := strings.HasPrefix(r.URL.Path, "/api/v1/auth/")
+				if method != http.MethodGet && !(r.URL.Path == "/api/v1/auth/profile/sync" && method == http.MethodPost) {
 					response.Error(w, http.StatusForbidden, "cors_method_not_allowed", "This method is not allowed.")
 					return
 				}
 				for _, h := range strings.Split(r.Header.Get("Access-Control-Request-Headers"), ",") {
 					h = strings.ToLower(strings.TrimSpace(h))
-					if h != "" && h != "content-type" && h != "x-request-id" {
+					if h != "" && h != "content-type" && h != "x-request-id" && !(authPath && h == "authorization") {
 						response.Error(w, http.StatusForbidden, "cors_header_not_allowed", "This header is not allowed.")
 						return
 					}
 				}
-				w.Header().Set("Access-Control-Allow-Methods", "GET")
-				w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-Request-ID")
+				w.Header().Set("Access-Control-Allow-Methods", method)
+				headers := "Content-Type, X-Request-ID"
+				if authPath {
+					headers += ", Authorization"
+				}
+				w.Header().Set("Access-Control-Allow-Headers", headers)
 				w.Header().Set("Access-Control-Max-Age", "600")
 				w.WriteHeader(http.StatusNoContent)
 				return

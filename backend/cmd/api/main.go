@@ -11,6 +11,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/JhonPaulNoquiana/reservena/backend/internal/identity"
+	"github.com/JhonPaulNoquiana/reservena/backend/internal/platform/authn"
 	"github.com/JhonPaulNoquiana/reservena/backend/internal/platform/config"
 	"github.com/JhonPaulNoquiana/reservena/backend/internal/platform/database"
 	"github.com/JhonPaulNoquiana/reservena/backend/internal/platform/httpserver"
@@ -43,12 +45,16 @@ func run() (result error) {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	var check func(context.Context) error
+	auth := identity.DisabledRoutes()
 	if c.Database.Enabled {
 		pool, err := database.Open(ctx, c.Database)
 		if err != nil {
 			return err
 		}
 		check = pool.Ping
+		if c.Auth.Enabled {
+			auth = identity.Routes(authn.NewVerifier(c.Auth), identity.NewStore(pool))
+		}
 		defer func() {
 			closeCtx, cancel := context.WithTimeout(context.Background(), c.ShutdownTimeout)
 			defer cancel()
@@ -60,7 +66,7 @@ func run() (result error) {
 		return err
 	}
 	logger.Info("application_started", "service", c.AppName, "environment", c.Environment)
-	if err := httpserver.Serve(ctx, httpserver.New(c, httpserver.Router(c, logger, check)), listener, c); err != nil {
+	if err := httpserver.Serve(ctx, httpserver.New(c, httpserver.RouterWithAuth(c, logger, check, auth)), listener, c); err != nil {
 		return err
 	}
 	logger.Info("application_stopped")

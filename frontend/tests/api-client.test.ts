@@ -112,12 +112,36 @@ describe('central API client', () => {
       api.request('/health', schema, { signal: AbortSignal.abort() }),
     ).rejects.toMatchObject({ kind: 'cancelled' });
   });
-  it.each(['https://other.invalid', '//other.invalid', '/../secret'])(
-    'rejects paths outside the configured API (%s)',
-    async (path) => {
-      await expect(api.request(path, schema)).rejects.toThrow(
-        'API paths must be relative',
-      );
-    },
-  );
+  it.each([
+    'https://other.invalid',
+    '//other.invalid',
+    '/../secret',
+    '/%2F%2Fother.invalid',
+    '/\\other.invalid',
+  ])('rejects paths outside the configured API (%s)', async (path) => {
+    await expect(api.request(path, schema)).rejects.toThrow(
+      'API paths must be relative',
+    );
+  });
+  it('attaches a token to the approved API and refuses redirects', async () => {
+    const mocked = vi.fn().mockResolvedValue(Response.json({ status: 'ok' }));
+    vi.stubGlobal('fetch', mocked);
+    const authenticated = createApiClient(
+      'https://api.example.invalid/api/v1',
+      'fixture-access-value',
+    );
+    await authenticated.request('/auth/me', schema);
+    expect(mocked).toHaveBeenCalledWith(
+      'https://api.example.invalid/api/v1/auth/me',
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          Authorization: 'Bearer fixture-access-value',
+        }),
+        redirect: 'error',
+      }),
+    );
+    expect(() =>
+      createApiClient('http://api.example.invalid', 'fixture-access-value'),
+    ).toThrow();
+  });
 });

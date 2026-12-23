@@ -6,17 +6,17 @@ Ayaw nag hulat, ReserveNa!
 
 ReserveNa is a planned commercial B2B2C subscription reservation SaaS and future local business discovery marketplace for Cebu City, Philippines. Initial verticals are lechon, catering and food reservations. Currency is PHP; default business timezone is Asia/Manila. The product aims to make local bookings easier through business booking pages, controlled capacity, guest tracking and manual payment verification. Future payments go directly to business GCash/Maya accounts; the MVP will not hold or transfer funds.
 
-## Current implementation: Commit 03 (local; hosted verification blocked)
+## Current implementation through Commit 05
 
 Implemented: responsive branded React welcome page, routing/not-found/safe error states, development-only real backend connectivity and retry, validated public configuration and centralized cancellable/timeout-aware API client; Go liveness API, validated configuration, structured logs, request IDs, CORS/security/recovery middleware and graceful shutdown; automated tests, reproducible lockfiles, two development containers and GitHub Actions verification configuration.
 
-Commit 03 adds secure pgxpool connectivity, a read-only diagnostic command, separate readiness, strict certificate/hostname validation and isolated TLS PostgreSQL integration tests. Hosted Supabase was not accessed: rotation, official CA and owner authorization remain required. No application schema, migrations, Auth, Storage, tenant/business functionality, bookings, payments, marketplace listings or production deployment exists. The 20-commit [roadmap](docs/roadmap.md) remains intact; future work requires separate authorization. CI is configured but has not executed on GitHub in this task.
+Commit 03 added secure pgxpool connectivity, a read-only diagnostic, separate readiness and isolated TLS PostgreSQL tests. Commit 04 adds the [application schema](docs/database.md), versioned Goose migrations, sqlc bindings, tenant-safe keys and local role/RLS tests. Commit 05 adds [authentication, account access and tenant authorization](docs/authentication.md), tested with isolated signing keys, TLS PostgreSQL and a browser fixture. Hosted authentication, connectivity and schema deployment remain pending owner-managed rotation, official CA and separate authorization. Business workflows remain planned in the [20-commit roadmap](docs/roadmap.md). GitHub Actions is configured and has local verification only.
 
 ## Tools and dependencies
 
 Use Node 24.x (>=24.13.0), npm 11.x, Go 1.27.5 and Docker Compose supporting `develop.watch` (2.32+). The verified containers pin Node 24.24.0 and Go 1.27.5 by tag and digest. Host verification used Node 24.13.0/npm 11.12.1 and containerized Go because the host has no Go installation. See the exact dependency inventory in [frontend/README.md](frontend/README.md) and [backend/README.md](backend/README.md).
 
-React/Vite/strict TypeScript, Tailwind CSS v4, shadcn/ui, React Router, TanStack Query, React Hook Form, Zod, ESLint, Prettier, Vitest and React Testing Library form the frontend foundation. Go uses Chi, pgx/v5 5.13.0 and the standard library (with locked transitive dependencies). TypeScript 6.0.3 is selected instead of registry-latest 7 because the verified typescript-eslint release supports <6.1; this is a compatibility choice. sqlc, Goose migrations and provider Auth/Storage integrations remain future work.
+React/Vite/strict TypeScript, Tailwind CSS v4, shadcn/ui, React Router, TanStack Query, React Hook Form, Zod, ESLint, Prettier, Vitest and React Testing Library form the frontend foundation. Go uses Chi, pgx/v5 5.13.0 and the standard library (with locked transitive dependencies). TypeScript 6.0.3 is selected instead of registry-latest 7 because the verified typescript-eslint release supports <6.1; this is a compatibility choice. The schema workflow pins Goose 3.30.2, sqlc 1.31.1 and isolated PostgreSQL 17.7. Auth uses supabase-js 2.121.0 and golang-jwt/jwt/v5 5.4.0. Storage integration remains planned.
 
 ## Local development
 
@@ -71,6 +71,8 @@ npm run lint
 npm run typecheck
 npm run test:run
 $env:VITE_API_BASE_URL = 'https://api.example.invalid/api/v1'
+$env:VITE_SUPABASE_URL = 'https://offline-example.supabase.co'
+$env:VITE_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_offline_build_example'
 npm run build
 ```
 
@@ -101,7 +103,7 @@ From the root, run the complete isolated PostgreSQL suite (including race detect
 & 'C:/Program Files/Git/bin/bash.exe' './backend/scripts/test-integration.sh'
 ```
 
-The script generates ephemeral test credentials/certificates, publishes no database host port, uses an internal-only network and cleans up its own containers/fixture volume. It never accepts a hosted test URL. No application tables are created. `go run ./cmd/dbcheck` requires enabled secure settings and a rotated credential for any future hosted use; disabled mode intentionally exits nonzero. Never put a connection string in command arguments.
+The script generates ephemeral test credentials/certificates, publishes no database host port, uses an internal-only network and cleans up its own containers/fixture volume. It never accepts a hosted test URL. The isolated suite applies, rolls back and reapplies the application migrations, then tests identity, role permissions, RLS and database integrity. `go run ./cmd/dbcheck` requires enabled secure settings and a rotated credential for any future hosted use; disabled mode intentionally exits nonzero. Never put a connection string in command arguments.
 
 ## Repository and documentation
 

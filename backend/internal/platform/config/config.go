@@ -10,11 +10,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/JhonPaulNoquiana/reservena/backend/internal/platform/authn"
 	"github.com/JhonPaulNoquiana/reservena/backend/internal/platform/database"
 )
 
 type Config struct {
 	Database                                                                   database.Config
+	Auth                                                                       authn.Config
 	AppName, Environment, Host                                                 string
 	Port                                                                       int
 	ReadTimeout, ReadHeaderTimeout, WriteTimeout, IdleTimeout, ShutdownTimeout time.Duration
@@ -96,6 +98,13 @@ func Load(lookup func(string) string) (Config, error) {
 	c.Database, err = database.Load(lookup, c.Environment)
 	if err != nil {
 		return c, err
+	}
+	c.Auth, err = authn.Load(lookup, c.Environment)
+	if err != nil {
+		return c, err
+	}
+	if c.Auth.Enabled && !c.Database.Enabled {
+		return c, fmt.Errorf("DATABASE_ENABLED must be true when AUTH_ENABLED is true")
 	}
 	return c, nil
 }

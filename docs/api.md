@@ -14,9 +14,20 @@
 
 `GET /api/v1/ready` is public and independent of liveness. A successful bounded database Ping returns 200 and the success envelope `{"data":{"status":"ready"},"request_id":"..."}`. Explicitly disabled development returns problem 503 with code `database_disabled` and detail `Database connectivity is disabled.`; enabled database failure/timeout returns problem 503 with code `not_ready` and detail `The service is not ready.`. The error response follows the existing problem convention rather than inventing a second error envelope. All three states set Cache-Control: no-store; success uses application/json and failures use application/problem+json, both UTF-8. No hostname, identity, connection count, certificate or driver error is returned. Health stays 200 during a database outage. Readiness does not yet validate an application schema.
 
-The separate /health/live and /health/ready aliases, OpenAPI and every business route remain deferred. The two implemented versioned routes are the current operational contract.
+The separate /health/live and /health/ready aliases, OpenAPI and every business route remain deferred. Both health routes remain independent of Auth. The account endpoints below require a verified user token.
 
 Version all business endpoints under `/api/v1`. Publish an OpenAPI contract in a later milestone; the future inventory is not an executable specification. Go owns all writes and sanitized public reads. Use HTTPS outside local development.
+
+## Implemented account endpoints (Commit 05)
+
+| Method and path | Response data |
+| --- | --- |
+| GET /api/v1/auth/me | Subject UUID, application display name, active platform capabilities |
+| POST /api/v1/auth/profile/sync | Same profile envelope after idempotent creation. An empty request body is required |
+| GET /api/v1/auth/memberships | Current subject's active memberships with business UUID, name, role and permissions |
+| GET /api/v1/auth/memberships/{businessId} | Membership after checking the requested tenant and setting database context |
+
+Success uses HTTP 200 and the existing data/request_id envelope. Responses are no-store. Missing or invalid credentials return 401 with a Bearer challenge. Insufficient membership or disabled profile returns 403. A verified subject with no application profile receives 404/profile_missing; it can synchronize once and retry the read. An invalid business UUID or profile body returns 400. The sync limiter returns 429. Disabled Auth or database lookup failure returns 503 with a safe problem envelope. Approved account preflights accept the Authorization header and allow POST only on profile sync.
 
 ## Authentication and permissions
 
@@ -37,7 +48,6 @@ User requests use `Authorization: Bearer <Supabase user access JWT>`; Go validat
 | POST /reservations/{id}/cancel | Own account/scoped Guest; idempotency | Cancel subject to snapshot policy |
 | POST /reservations/{id}/payment-proofs | Own account/scoped Guest; idempotency | Bounded multipart upload; never payment verification |
 | POST /guest-access/recovery | Public, throttled | Generic acknowledgement; send recovery only to previously verified contact |
-| GET /me/businesses | Authenticated | Current memberships |
 | GET /me/reservations | Authenticated | Explicitly linked own bookings only |
 | POST /owner/businesses | Authenticated; idempotency | Create draft with initial owner atomically |
 | PATCH /owner/businesses/{businessId} | Owner | Profile/branding and draft slug edits |

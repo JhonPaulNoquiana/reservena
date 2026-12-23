@@ -1,14 +1,14 @@
 # Incremental implementation roadmap
 
-Exactly 20 scoped milestones are retained. Commit 01 established documentation; Commit 02 implemented the application foundation. Commit 03 adds locally tested secure PostgreSQL connectivity and readiness; hosted verification remains blocked. Commit 04 and later remain future work and are not authorized by this roadmap.
+Exactly 20 scoped milestones are retained. Commit 01 established documentation; Commit 02 implemented the application foundation. Commit 03 adds locally tested secure PostgreSQL connectivity and readiness; hosted verification remains blocked. Commit 04 implements the database baseline locally. Commit 05 adds locally tested Auth, identity and RBAC; hosted verification remains pending. Subsequent milestones require separate authorization.
 
 | Commit | Scope | Depends on | Acceptance criteria |
 | --- | --- | --- | --- |
 | 01 | Product documentation and architecture | None | Required documents/configuration exist; links/diagrams/consistency checked, secrets excluded, no scaffold/migrations installed. |
 | 02 | Application foundation implemented locally (remote CI unverified) | 01 | Verify compatible stable tool versions; initialize React/Vite strict TS and Go modules, local scripts and basic CI; lint/type checks/tests/build pass on clean checkout. No feature claims. |
 | 03 | Secure PostgreSQL connectivity (local; hosted pending) | 02 | pgxpool, verified TLS, dbcheck, independent readiness, isolated TLS/outage/recovery/race tests and CI configuration. Hosted acceptance needs rotated credentials, official CA, authorization and actual SELECT 1. No schema/migrations. |
-| 04 | Database baseline and isolation | 03 | Reviewed Goose baseline, sqlc pipeline, roles/RLS/composite tenant keys and integrity guards tested against disposable PostgreSQL; migration impact/rollback documented. External application requires separate authorization. |
-| 05 | Identity, memberships and RBAC | 04 | Supabase JWT claims/rotation tests; live tenant membership/platform grants, deny-default permissions and last-owner protection pass negative tests. |
+| 04 | Database baseline and isolation (local; hosted pending) | 03 | Reviewed Goose baseline, sqlc pipeline, roles/RLS/composite tenant keys and integrity guards tested against disposable PostgreSQL; migration impact/rollback documented. External application requires separate authorization. |
+| 05 | Identity, memberships and RBAC (local; hosted pending) | 04 | JWT claims/rotation, idempotent profiles, active membership and platform grants, deny-default permissions and pooled RLS pass local tests. Membership mutations and last-owner protection remain part of the later staff workflow. |
 | 06 | Business onboarding and activation | 05 | Draft/review/activation/suspension and slug rules implemented with audited authorization; no inactive business can accept bookings. |
 | 07 | Catalog and deposit policy | 06 | Offerings, integer-centavo pricing, deposit snapshots and direct GCash/Maya instructions validate; historic values survive edits. |
 | 08 | Availability and capacity primitives | 07 | Daily and fixed-slot pools/rules/exceptions, shared pools and multi-bucket allocation functions reject invalid values/overlap; concurrent capacity tests pass. |

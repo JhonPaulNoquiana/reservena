@@ -1,6 +1,8 @@
-# Business rules (planned, canonical policy)
+# Business rules and canonical policy
 
 All durations below are proposed MVP defaults, configurable within server-approved bounds and subject to launch policy review. Existing bookings retain immutable price, deposit, timezone and cancellation-policy snapshots.
+
+Commit 04 implements database checks for permitted values, tenant-linked records and monetary snapshots. Ownership transfers, transitions, hold release, payment authorization and subscription entitlements require the future domain transactions described below. The [schema contract](database.md) identifies the guarantees that exist today. Commit 05 verifies active profiles, active tenant memberships and explicit platform grants. Membership changes, ownership transfer and last-owner protection remain future business operations.
 
 ## Business activation, catalog and availability
 

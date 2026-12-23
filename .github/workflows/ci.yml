@@ -18,6 +18,8 @@ jobs:
         working-directory: frontend
     env:
       VITE_API_BASE_URL: https://api.example.invalid/api/v1
+      VITE_SUPABASE_URL: https://offline-example.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_offline_build_example
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -57,7 +59,5 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: bash backend/scripts/sqlc.sh check
       - run: bash backend/scripts/test-integration.sh
-      - name: Clean only this test environment
-        if: always()
-        run: docker compose -f compose.test.yaml down --volumes

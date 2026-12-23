@@ -20,7 +20,7 @@ services:
       POSTGRES_DB: reservena_isolated_test
       POSTGRES_PASSWORD_FILE: /fixtures/password
       POSTGRES_HOST_AUTH_METHOD: scram-sha-256
-    command: [postgres, -c, ssl=on, -c, ssl_cert_file=/fixtures/server.crt, -c, ssl_key_file=/fixtures/server.key]
+    command: [postgres, -c, ssl=on, -c, ssl_cert_file=/fixtures/server.crt, -c, ssl_key_file=/fixtures/server.key, -c, reservena.isolated_fixture=commit04]
     volumes:
       - fixtures:/fixtures:ro
     tmpfs:

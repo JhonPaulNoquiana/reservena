@@ -86,6 +86,21 @@ button:disabled {
 .site-header {
   padding-block: 30px;
 }
+.site-header:has(.account-nav) {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+.account-nav a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--primary);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 .wordmark {
   font-size: clamp(28px, 3vw, 36px);
   font-weight: 800;

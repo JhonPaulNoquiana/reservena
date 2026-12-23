@@ -23,6 +23,9 @@ function mount(path = '/', development = true) {
 }
 
 describe('welcome and routing', () => {
+  beforeAll(async () => {
+    await import('@/features/health/development-status');
+  });
   it('shows an actionable timeout state', async () => {
     vi.stubGlobal(
       'fetch',

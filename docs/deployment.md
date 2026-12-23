@@ -1,6 +1,6 @@
 # Development and deployment
 
-## Implemented local environment (Commit 03)
+## Implemented local environment
 
 Default development remains frontend/backend only with database support disabled. A separate opt-in Compose file runs disposable TLS PostgreSQL for integration testing. No Redis, brokers or cloud resources are created. The API now has independent liveness/readiness. Hosted access remains blocked; production deployment and schema recovery are future work. See [database connectivity](database-connectivity.md) for the complete secure connection contract.
 
@@ -48,7 +48,7 @@ The root [.env.example](../.env.example) lists only Compose interpolation inputs
 | CORS_ALLOWED_ORIGINS | Exact comma-separated HTTP(S) origins, no wildcard/credentials/path/query/fragment; staging/production requires explicit HTTPS origins |
 | LOG_LEVEL | debug/info/warn/error; defaults info; slog JSON output excludes secrets/request bodies/query values |
 
-Database settings now appear in the backend example and the blank opt-in database template. Auth/Storage/mail/payment remain future settings. Default development still requires no credential. An enabled production database requires a validated exact host, rotated credential and official CA, as described in the connectivity contract. The original credential-bearing prompt stays ignored and is never copied into images/build contexts.
+Database settings now appear in the backend example and the blank opt-in database template. The [Auth configuration](authentication.md) uses a public frontend origin/key and an approved backend issuer. Storage, mail and payment integrations remain planned. Default development still requires no credential. An enabled production database requires a validated exact host, rotated credential and official CA, as described in the connectivity contract. The original credential-bearing prompt stays ignored and is never copied into images/build contexts.
 
 ## Database configuration and test environment
 
@@ -56,19 +56,19 @@ Use only DATABASE_* settings; ambient libpq settings and unapproved URL options 
 
 The opt-in compose.database.yaml reads ignored .local/database.env in raw format and binds only DATABASE_CA_HOST_PATH to /run/certs/supabase-ca.crt, read-only, with source auto-creation disabled. The host and container paths differ deliberately. Do not print resolved Compose config or env-file contents. Do not run the hosted overlay until the owner confirms rotation, supplies the official CA and explicitly authorizes the read-only check. No real CA or hosted URL is included in this repository.
 
-Run `bash backend/scripts/test-integration.sh` from the root (Windows: invoke through the installed Git Bash executable). It builds a pinned runner, generates random credentials/certificates, starts private TLS PostgreSQL on an internal network with no published port, runs Go integration/race tests, then removes only its dedicated test containers/network/fixture volume. It accepts no hosted database URL. The suite covers TLS negatives, query/acquisition/cancellation/timeouts, authentication, outage/recovery, diagnostics and process lifecycle without application tables. See the connection contract for exact commands.
+Run `bash backend/scripts/test-integration.sh` from the root (Windows: invoke through the installed Git Bash executable). It builds a pinned runner, generates random credentials/certificates, starts private TLS PostgreSQL on an internal network with no published port, verifies Goose apply/status/rollback/reapplication and runs schema and connectivity tests under the race detector, then removes its dedicated containers, network and fixture volume. It accepts no hosted database URL. The suite covers TLS negatives, query/acquisition/cancellation/timeouts, authentication, outage/recovery, diagnostics, process lifecycle, schema integrity, role permissions and concurrency. See the [migration runbook](database-migrations.md) for exact commands.
 
 Liveness /api/v1/health remains 200 during database outages. Readiness /api/v1/ready is 200 only for a successful bounded ping; disabled default development is problem 503/database_disabled, and an enabled outage is problem 503/not_ready. Both routes are no-store. Default container healthchecks remain liveness-based and do not imply database readiness.
 
 ## Local verification and production build
 
-Run the commands in [README](../README.md), [frontend README](../frontend/README.md) and [backend README](../backend/README.md). Tests use mocks/httptest and disposable in-process listeners, not hosted services. The frontend build test value https://api.example.invalid/api/v1 is deliberately non-routable. Production builds remove the dev health module/indicator and do not poll liveness. Static hosting needs SPA route fallback, exact production CORS, HTTPS, CSP/security headers and actual API configuration; none is deployed by this milestone.
+Run the commands in [README](../README.md), [frontend README](../frontend/README.md) and [backend README](../backend/README.md). Tests use mocks/httptest and disposable in-process listeners, not hosted services. The frontend build uses example API and syntactic Supabase values from CI. Bundling does not make provider calls. Production builds remove the dev health module/indicator and do not poll liveness. Static hosting needs SPA route fallback, exact production CORS, HTTPS, CSP/security headers and actual API configuration; none is deployed by this milestone.
 
 Troubleshooting: a Vite overlay means a module/build failure even if the container healthcheck is green; inspect browser and service logs and fix the import. Backend unavailable means connection/CORS/HTTP failure; timeout and invalid payloads are separate states and never displayed as connected. Confirm the expected service JSON, browser-facing URL and allowlisted origin. Unknown frontend URLs should render the not-found page and a working home link. For startup errors inspect redacted JSON logs, port availability and validated configuration. Do not weaken checks or reuse production secrets to make local startup pass.
 
 ## GitHub Actions (configured, not executed remotely)
 
-[ci.yml](../.github/workflows/ci.yml) triggers on main pushes and PRs to main. Separate frontend/backend jobs use Node 24.24.0 and go.mod's Go 1.27.5, dependency caching, contents:read, timeouts and verified SHA-pinned official checkout/setup actions. Frontend runs npm ci, formatting, lint, typecheck, tests and build. Backend verifies/tidies modules, checks gofmt, runs vet/tests/race and builds outside source. The database-integration job uses the isolated script and no real secrets. No deployment jobs are configured. Passing local equivalents is not evidence of a GitHub run.
+[ci.yml](../.github/workflows/ci.yml) triggers on main pushes and PRs to main. Separate frontend/backend jobs use Node 24.24.0 and go.mod's Go 1.27.5, dependency caching, contents:read, timeouts and verified SHA-pinned official checkout/setup actions. Frontend runs npm ci, formatting, lint, typecheck, tests and build. Backend verifies/tidies modules, checks gofmt, runs vet/tests/race and builds outside source. The database-integration job checks sqlc drift and runs the isolated Goose and PostgreSQL race suite without hosted credentials. No deployment jobs are configured. Passing local equivalents is not evidence of a GitHub run.
 
 ## Future production environment and release gates
 
@@ -76,7 +76,7 @@ Proposed production topology: static frontend/CDN, Go API, managed Supabase Post
 
 Before authorized production setup, require verified database/provider TLS, bounded pools/timeouts, exact Auth redirects/CORS, secret-manager ownership, private proof policies, safe file scanning and monitored backups. Use trusted proxy forwarding only; arbitrary X-Forwarded headers must never grant identity or IP trust. Configure HTTPS and browser CSP/security headers at static hosting/proxy, HSTS after TLS/hostname verification, redacted metrics/logs and alerts for API errors/latency, capacity conflicts, overdue holds, mail retries and storage growth. Current API security headers do not configure a separate static hosting provider.
 
-A future CI extension adds PostgreSQL isolation/concurrency tests, contract validation, dependency/secret checks and relevant browser gates. Release sequence: staging checks/migrations, backup health/compatibility review, explicit release authorization, compatible schema expansion/API/worker/frontend rollout, smoke tests and monitoring. A passing PR never authorizes external migrations or deployment. Choose a release/rollback owner before production work.
+Future CI work includes contract validation, dependency and secret checks, and relevant browser gates. Release sequence: staging checks/migrations, backup health/compatibility review, explicit release authorization, compatible schema expansion/API/worker/frontend rollout, smoke tests and monitoring. A passing PR never authorizes external migrations or deployment. Choose a release/rollback owner before production work.
 
 ## Future backup, recovery and rollback
 
@@ -84,6 +84,6 @@ Proposed RPO <=24 hours and RTO <=4 hours are targets requiring an approved plan
 
 Before launch and periodically: restore into an isolated authorized environment, restore object coverage, verify tenant/counter/payment integrity and guest tracking, reapply deletion tombstones, and record measured recovery times/gaps. Never test restoration against production.
 
-On a bad release, pause unsafe new writes, preserve servicing of existing obligations, and redeploy a previously compatible immutable artifact. Prefer additive forward fixes to destructive down migrations. Production data restore needs explicit authorization, backup validation, data-loss assessment and reconciliation of reservations/payments; never silently reopen sold capacity. Local Docker rollback in Commit 02 simply stops/rebuilds the two development services; no database rollback exists.
+On a bad release, pause unsafe new writes, preserve servicing of existing obligations, and redeploy a previously compatible immutable artifact. Prefer additive forward fixes to destructive down migrations. Production data restore needs explicit authorization, backup validation, data-loss assessment and reconciliation of reservations/payments; never silently reopen sold capacity. The local version-zero schema rollback is exercised only in the disposable database workflow.
 
 Outstanding launch decisions: hosting/region, provider plan and pooling, mail, upload scanning/PDF policy, secret manager/rotation, on-call ownership, backup/object retention, privacy/financial deletion schedules and public cancellation/refund terms. None blocks this credential-free local bootstrap; all remain gates before their respective production features.

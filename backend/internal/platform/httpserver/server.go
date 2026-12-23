@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/JhonPaulNoquiana/reservena/backend/internal/health"
+	"github.com/JhonPaulNoquiana/reservena/backend/internal/identity"
 	"github.com/JhonPaulNoquiana/reservena/backend/internal/platform/config"
 	"github.com/JhonPaulNoquiana/reservena/backend/internal/platform/middleware"
 	"github.com/JhonPaulNoquiana/reservena/backend/internal/platform/response"
@@ -17,14 +18,19 @@ import (
 )
 
 func Router(c config.Config, logger *slog.Logger, checks ...func(context.Context) error) http.Handler {
-	r := chi.NewRouter()
-	r.Use(middleware.RequestID, middleware.Security, middleware.Observe(logger), middleware.Recover(logger), middleware.CORS(c.AllowedOrigins))
-	r.Get("/api/v1/health", health.Handler(c.AppName))
 	var check func(context.Context) error
 	if len(checks) > 0 {
 		check = checks[0]
 	}
+	return RouterWithAuth(c, logger, check, identity.DisabledRoutes())
+}
+
+func RouterWithAuth(c config.Config, logger *slog.Logger, check func(context.Context) error, auth http.Handler) http.Handler {
+	r := chi.NewRouter()
+	r.Use(middleware.RequestID, middleware.Security, middleware.Observe(logger), middleware.Recover(logger), middleware.CORS(c.AllowedOrigins))
+	r.Get("/api/v1/health", health.Handler(c.AppName))
 	r.Get("/api/v1/ready", health.Readiness(check, c.Database.PingTimeout))
+	r.Mount("/api/v1/auth", auth)
 	r.NotFound(func(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusNotFound, "not_found", "The requested resource was not found.")
 	})

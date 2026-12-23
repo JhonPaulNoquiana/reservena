@@ -1,40 +1,38 @@
-# Database connectivity and proposed design
+# PostgreSQL schema and invariants
 
-## Implemented connectivity (Commit 03)
-
-[database-connectivity.md](database-connectivity.md) defines pgxpool, Session Pooler selection, TLS/hostname validation, configuration, diagnostics, lifecycle and isolated integration testing. Local TLS verification is distinct from hosted Supabase verification, which remains blocked. No application schema, roles, grants, migrations or business SQL are implemented. The entity/constraint/concurrency plan below remains future work for separately authorized milestones.
-
-Use Supabase PostgreSQL with Goose migrations and sqlc parameterized queries. This document defines intended invariants; it is not evidence that constraints, RLS or roles currently exist.
+Commit 04 establishes the private `reservena` schema on disposable PostgreSQL. Goose owns schema changes and sqlc generates parameterized pgx/v5 queries from the migration SQL. The API retains its [read-only connectivity contract](database-connectivity.md). See [migration and role operations](database-migrations.md) for local execution and hosted prerequisites.
 
 ## Entities and ownership
 
 | Entity | Important fields and relationships |
 | --- | --- |
-| users | Auth subject UUID reference, account state; no copied password data |
-| platform_grants | User, capability, status; separate from business roles |
-| businesses | Owner-independent business identity, unique slug, timezone, activation state, branding |
-| business_memberships | Business, user, owner/staff role, explicit permissions, active status |
-| offerings | Business, pool, product/service type, price/deposit and scheduling policy |
-| capacity_pools | Business, unit definition, daily/slot mode |
-| availability_rules / availability_exceptions | Business/pool, local schedule, closure and capacity overrides |
-| capacity_buckets | Business/pool, local service date or UTC slot bounds, capacity and allocated units |
-| customers | Business-scoped contact profile, optional verified user link |
-| reservations | Business/customer/offering, optional account subject, unique booking intent, status, quantity, total/deposit centavos, policy snapshots, deadlines, service date/instants, version |
-| reservation_allocations | Business/reservation/bucket, positive units, release marker |
-| reservation_events | Business/reservation, previous/next state, actor, reason, time, event sequence |
-| payments | Business/reservation, separate payment state, required/verified/refund amounts and external reference |
-| payment_proofs | Business/payment, private object key, checksum, MIME/size, submission/review metadata; immutable attempts |
-| guest_tracking_tokens | Business/reservation, unique token hash, expiry, revocation; never plaintext |
-| subscription_plans / business_subscriptions | Platform plan definitions and business entitlement periods/manual renewal events |
-| idempotency_records | Business, principal scope, route, key hash, request hash, status, encrypted safe replay response, expiry |
-| audit_events | Business when applicable, immutable actor/action/result/correlation metadata; platform events may have no business |
-| notification_outbox | Business/reservation/event, recipient reference, encrypted sensitive payload if needed, attempt/lease/retry metadata |
+| `users` | PK `id` (future verified Auth subject), `display_name`, `status` |
+| `platform_grants` | PK `(user_id, capability)`, user FK, `revoked_at` |
+| `businesses` | PK `id`, globally unique `slug`, name, description, contact email/phone, timezone, currency, status, verification status, branding JSON object |
+| `business_memberships` | PK `(business_id, user_id)`, business and user FKs, role, status, staff payment-review flag |
+| `capacity_pools` | Tenant key, name, daily/slot mode |
+| `offerings` | Tenant key and pool FK, product/service kind, name, description, price/currency, deposit type and centavos or basis points, active/reservable flags, quantity limits, capacity per unit and lead minutes |
+| `availability_rules` | PK `(business_id, pool_id, weekday, opens_at)`, pool FK, `closes_at`, capacity |
+| `availability_exceptions` | PK `(business_id, pool_id, service_date)`, pool FK, closed flag or capacity override |
+| `capacity_buckets` | Tenant key and pool/mode FK, service date, start/end instants, capacity and allocated units |
+| `customers` | Tenant key, optional user FK, name, email, phone |
+| `reservations` | Tenant key, customer/offering/primary bucket FKs, pool, scoped booking intent, public reference, date/timezone/start/end, quantity, unit/total/deposit centavos, currency, status, hold expiry and cancellation policy JSON object |
+| `reservation_allocations` | PK `(business_id, reservation_id, bucket_id)`, same-pool reservation/bucket FKs, units, creation and release timestamps |
+| `guest_tracking_tokens` | Tenant key, reservation FK, unique 32-byte `token_hash`, expiry and revocation |
+| `payments` | Tenant key, one per reservation, reviewer membership FK, method, status, amount/refund centavos, currency, method reference, submission/review timestamps, rejection reason |
+| `payment_proofs` | Tenant key, payment FK, unique private object key, content type, size, SHA-256 digest and submission time |
+| `subscription_plans` | PK `id`, unique code, name, price/currency, interval months, active flag |
+| `business_subscriptions` | Tenant key, plan FK, status, period start/end, trial and grace end, price/currency snapshot |
+| `audit_events` | PK `id`, optional business and actor FKs, action, resource type/ID, correlation ID, outcome, reason code, occurrence time |
+| `idempotency_records` | PK `(business_id, principal_hash, operation, key_hash)`, tenant/reservation FKs, request hash and expiry |
+
+Tenant key means PK `(business_id, id)`. Mutable profiles, businesses, memberships, catalog, buckets, customers, reservations, payments and subscription tables use `created_at` and trigger-maintained `updated_at`. The security-barrier view `public_businesses` exposes ID, slug, name, description, timezone and currency for active, verified businesses.
 
 ```mermaid
 erDiagram
   USERS ||--o{ PLATFORM_GRANTS : receives
   USERS ||--o{ BUSINESS_MEMBERSHIPS : holds
-  BUSINESSES ||--|{ BUSINESS_MEMBERSHIPS : has
+  BUSINESSES ||--o{ BUSINESS_MEMBERSHIPS : has
   BUSINESSES ||--o{ OFFERINGS : owns
   BUSINESSES ||--o{ CAPACITY_POOLS : owns
   CAPACITY_POOLS ||--o{ OFFERINGS : supplies
@@ -45,47 +43,50 @@ erDiagram
   USERS o|--o{ CUSTOMERS : verified_link
   CUSTOMERS ||--o{ RESERVATIONS : requests
   OFFERINGS ||--o{ RESERVATIONS : booked_as
-  RESERVATIONS ||--|{ RESERVATION_ALLOCATIONS : consumes
+  CAPACITY_BUCKETS ||--o{ RESERVATIONS : primary_bucket
+  RESERVATIONS ||--o{ RESERVATION_ALLOCATIONS : consumes
   CAPACITY_BUCKETS ||--o{ RESERVATION_ALLOCATIONS : tracks
-  RESERVATIONS ||--|{ RESERVATION_EVENTS : records
-  RESERVATIONS ||--|| PAYMENTS : has
+  RESERVATIONS ||--o| PAYMENTS : has
+  BUSINESS_MEMBERSHIPS o|--o{ PAYMENTS : reviews
   PAYMENTS ||--o{ PAYMENT_PROOFS : supports
   RESERVATIONS ||--o{ GUEST_TRACKING_TOKENS : grants
   SUBSCRIPTION_PLANS ||--o{ BUSINESS_SUBSCRIPTIONS : defines
   BUSINESSES ||--o{ BUSINESS_SUBSCRIPTIONS : holds
   BUSINESSES ||--o{ IDEMPOTENCY_RECORDS : scopes
-  BUSINESSES ||--o{ AUDIT_EVENTS : audits
-  RESERVATIONS ||--o{ NOTIFICATION_OUTBOX : emits
+  RESERVATIONS o|--o{ IDEMPOTENCY_RECORDS : result
+  BUSINESSES o|--o{ AUDIT_EVENTS : audits
+  USERS o|--o{ AUDIT_EVENTS : acts
 ```
 
-Diagram relationships are conceptual; the constraints below govern actual tenant consistency. Platform configuration is not tenant-owned, and users may belong to many businesses. Do not cascade Auth-user deletion through financial history; anonymize/link-null under approved retention rules. Cross-schema Auth FK lifecycle must be validated against Supabase deletion behavior before migration.
+Commit 05 provisions profiles using verified Supabase subject UUIDs. Migration 00008 restricts runtime profile inserts to the bound subject and fixed initial name. It also adds a subject-filtered membership view and requires active membership alongside the tenant selector for protected table reads. The Auth FK remains deferred so the baseline runs on ordinary PostgreSQL and provider deletion behavior can be reviewed first. The application schema has no dependencies on Supabase-managed `auth` or `storage`.
 
 ## Constraints and indexes
 
 - Every tenant-owned row has non-null `business_id`. Give referenced rows a unique `(business_id, id)` key and use composite foreign keys for memberships, offerings/pools, reservations/customers, payments/reservations, proofs/payments, and allocations/reservations/buckets. A valid ID from another tenant must fail at the database boundary.
-- Membership uniqueness `(business_id, user_id)`; normalize slug and enforce globally unique slug plus shape/reserved-name checks. Serialize owner-membership edits with the business lock so the last-owner guard cannot race.
-- Money: `bigint` centavos, currency `PHP`, checked business-safe maxima, `total >= 0`, `0 <= deposit <= total`, refund due/refunded bounded by recorded verified receipts. Units/quantities are positive bounded integers; bucket `0 <= allocated_units <= capacity`. Check duration/start-end ordering, statuses and valid timezone inputs. No floating-point money or cross-row CHECK subqueries.
-- Dates describe local schedules; instants use `timestamptz` with UTC connections. Persist IANA timezone/policy snapshots. Prefer `NOT NULL` for invariants; nullable values require explicit semantics.
-- Unique buckets `(business_id, pool_id, service_date)` for daily mode or `(business_id, pool_id, starts_at, ends_at)` for slot mode using appropriate partial uniqueness. Fixed slot definitions cannot overlap; enforce with a range exclusion constraint per pool if intervals are stored. Choose/validate any required extension at migration design time.
-- Unique allocation `(business_id, reservation_id, bucket_id)`; unique booking intent `(business_id, booking_intent_id)`. Idempotency uniqueness `(business_id, principal_scope, route, key_hash)`. No uniqueness by contact/date alone, which would block legitimate repeat orders.
-- Unique normalized external payment reference `(business_id, method, reference)` when present; review needs an attributable reviewer and timestamp. Proof attempts remain immutable, with one current review target per payment.
-- Reservation status changes use a database transition function and guard trigger with the [canonical transition table](business-rules.md). Revoke unrestricted status/allocation/counter DML from runtime roles. The function validates previous status, deadline, actor capability, payment condition and version; writes events and capacity effects atomically. Database checks/triggers enforce valid initial states as well as updates.
-- A narrowly granted database booking function owns allocation/counter writes, locks buckets, and performs guarded counter updates (`allocated_units + requested <= capacity`). Release only changes an unreleased allocation and decrements its exact units once. Reject mutations outside approved functions; deferred consistency triggers verify counters against unreleased allocations at commit. A transition rollback also rolls back counters, audit and outbox. Restrict function owner/search path and revoke PUBLIC execute; do not use a broad privileged RPC exposed to browser roles.
-- Index referencing FK columns, including composite tenant FKs. Query indexes start with tenant where appropriate: reservations `(business_id, status, service_date, id)`, deadline partial indexes for pending states, customers `(business_id, normalized_contact)`, audit `(business_id, created_at, id)`, outbox `(next_attempt_at, id)` for pending work. Validate plans against measured workloads; avoid speculative indexes.
+- Memberships allow owner/staff with invited, active or revoked status. Platform grants are separate. The business workflow must transfer ownership and protect the last active owner under the business lock.
+- Money uses checked `bigint` centavos and `PHP`. Catalog and plan prices are bounded at 100,000,000,000 centavos, quantities at 10,000, and payments at 1,000,000,000,000,000 centavos. A reservation stores its original unit price, total and deposit independently of the catalog. Subscription periods snapshot price. Go will compute percentage deposits from integer basis points with rounding up as specified in [business rules](business-rules.md). Use an overflow-safe quotient and remainder before rounding.
+- Weekly rules use local ISO weekdays and wall times. Service dates are local calendar dates. Bounds and deadlines are `timestamptz`. Go must validate IANA zones, resolve local calendar boundaries, and materialize only a bounded booking horizon. Daily buckets are unique by pool/date, and every bucket start is unique per pool. Reject partially overlapping slot intervals in the future schedule transaction under the business lock.
+- Guests can have no user FK. Normalize email with trim/lowercase and phone to E.164. The scoped lookup indexes permit contacts shared by unrelated customers or tenants. Retention and anonymization must preserve financial/audit history.
+- Payment status and reservation status use independent checked values. Reviewer membership is tenant-safe. Approval still requires an active authorized reviewer and separate business logic. Store only private proof metadata and issue short-lived signed URLs after future object access checks.
+- Restrictive foreign keys block hard deletion of histories with dependents. Plan lifecycle changes, retention, anonymization and deletion under explicit transactions. Audit is append-oriented and mutable by its owner. Future writes must append scoped identifiers and reason codes atomically with privileged changes. No free-form audit payload is stored.
+- Idempotency stores three 32-byte digests and an optional tenant-qualified reservation result, without a stored response body. The future mutation claims the key before taking domain locks, compares the fingerprint on replay and deletes expired keys in bounded batches after the retry window.
+- Unique keys support slug, membership, allocation and intent lookups. Supporting indexes cover tenant catalog, FK traversal, pool/date slots, status/date reservations, pending deadlines and payments, scoped contacts, subscription periods, audit history and idempotency expiry.
 
-## Transactional concurrency protocol
+## Capacity guarantee and future transaction protocol
 
-For a practical initial MVP, **all inventory-affecting writes for one business serialize on that business row**. This deliberately trades per-business write throughput for a clear correctness boundary. Different businesses remain independent. Benchmark NFR-004; only adopt finer-grained concurrency after measurements and a new lock design.
+PostgreSQL checks `0 <= allocated_units <= capacity`. The generated `TryAllocateCapacity` update checks a positive requested amount against the remaining capacity on the same row it writes. PostgreSQL serializes conflicting updates and rechecks the predicate. A transaction rollback undoes the update. Commit 04 exercises this with distinct verified TLS connections under the migration identity. Runtime cannot update the counter.
+
+The reservation engine must keep counters and unreleased allocation rows consistent across creation, expiration, release and review. That cross-table invariant, state transitions, exactly-once release and stale operation handling require future transactional enforcement. The initial protocol serializes inventory-affecting writes on the business row. Benchmark NFR-004 before adopting finer locks.
 
 1. Begin a short transaction. Claim the scoped idempotency record with unique insertion; a simultaneous duplicate waits for that transaction then replays its result or returns a retryable in-progress response. A different request hash conflicts. Claim before domain locks on every request using this path.
 2. Lock the business row `FOR UPDATE`. Activation, subscription, membership, schedule, catalog, booking, proof-review, cancellation and expiry mutations for that business follow the same lock. Validate current actor, active membership and operation-specific entitlement after acquiring it. Guests have only scoped booking/tracking capabilities. Platform operations affecting multiple businesses lock business IDs in sorted order.
 3. Materialize needed buckets using unique-conflict-safe insertion; lock affected buckets in ascending stable ID order. Lock reservations/payments in stable order after the business lock. Because every tenant inventory mutation holds the same business lock, reconciliation cannot race another tenant-local allocation or acquire locks in an opposing order.
 4. Reconcile overdue pending reservations whose allocations affect these buckets. Compare to current database time after locking; mark expired and release each allocation once, with event/audit/outbox records. Workers use the same protocol in small batches per tenant; they never lock a reservation first and then its business.
 5. Recompute offering price, deposit, deadline, lead time, closure, quantities and every required bucket from database state. Validate counters; guarded updates to **all** buckets must succeed, or roll back everything. No external calls occur in this transaction.
-6. Insert reservation, payment, allocations, state event, hashed guest capability, audit and outbox; finalize encrypted idempotent replay data. Commit once. For mutations, use expected reservation version/state to reject stale requests. Financial verification and confirmation share this transaction.
+6. Insert reservation, payment, allocations, hashed guest capability and audit, then finalize the idempotent result reference. Add state history and outbox writes when those schemas are implemented. Commit once. Mutations check expected state/version to reject stale requests. Financial verification and confirmation share this transaction.
 7. Send response after commit. Rollback on any failure. Bounded retries for serialization/deadlock failures rerun the whole transaction with the same key, never individual capacity statements. Timeouts return a retryable error without claiming the booking failed if commit outcome is unknown.
 
-The database functions, constraints, privilege restrictions and lock protocol form the overbooking defense. An application availability preflight is advisory only. RLS alone does not prevent overselling. Never use `now()` in a partial-index predicate to model expiry; use stored status/deadline and transactional reconciliation. Compare deadlines using current statement/database clock after waiting for locks, not a transaction-start timestamp that can become stale.
+Availability preflight is advisory. Model expiry with stored status and deadline and compare against the current database clock after waiting for locks. State event sequencing, transition functions or equivalent narrow write capabilities, cross-row reconciliation and notification outbox are future implementation work.
 
 ## Migration, rollback and tests
 
@@ -93,4 +94,4 @@ Goose will own numbered reviewed migrations; sqlc owns generated query bindings.
 
 Each migration documents impact, rollback feasibility, data-loss risk and application compatibility. Prefer forward fixes for destructive or data-transforming changes; never blindly run down migrations in production. Local rollback tests use disposable databases only. Production recovery needs explicit authorization and the [deployment runbook](deployment.md).
 
-Required future integration tests: cross-tenant FKs/RLS and denied Data API writes; invalid status/amount/capacity rejection through direct runtime SQL; simultaneous creation at capacity; multi-bucket all-or-nothing allocation; duplicate keys/intents; cancelled/expired release exactly once; proof/expiry races at equality; staff revocation/suspension races; counter reconciliation; worker restart; migration up/rollback compatibility and backup restoration. Commit 03 uses only SELECT-based local connectivity tests and ephemeral test files; no application database schema or hosted data is touched.
+Commit 04 tests constraints, composite FKs, real runtime RLS and privilege denial, generated queries, competing allocation, rollback and migration reapplication in the isolated fixture. Future tests cover hosted/Data API grants, multi-bucket booking, exact-once release, proof/expiry races, revocation races, worker restart and backup restoration.

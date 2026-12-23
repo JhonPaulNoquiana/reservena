@@ -27,5 +27,10 @@ func main() {
 	if err := os.Chmod("/fixtures/password", 0640); err != nil {
 		os.Exit(1)
 	}
+	for _, role := range []string{"migrator", "runtime", "diagnostic"} {
+		if err := os.WriteFile("/fixtures/"+role+"-password", []byte(rand.Text()), 0600); err != nil {
+			os.Exit(1)
+		}
+	}
 	fmt.Println("Ephemeral isolated test fixtures generated (values withheld).")
 }

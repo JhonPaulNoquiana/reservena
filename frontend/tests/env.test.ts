@@ -10,7 +10,11 @@ describe('public environment validation', () => {
   it('accepts explicit HTTPS production configuration', () => {
     expect(
       parseEnvironment(
-        { VITE_API_BASE_URL: 'https://api.example.invalid/api/v1/' },
+        {
+          VITE_API_BASE_URL: 'https://api.example.invalid/api/v1/',
+          VITE_SUPABASE_URL: 'https://example.supabase.co',
+          VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_offline_example',
+        },
         false,
       ).apiBaseUrl,
     ).toBe('https://api.example.invalid/api/v1');
@@ -36,5 +40,29 @@ describe('public environment validation', () => {
     expect(() =>
       parseEnvironment({ VITE_PRIVATE_KEY: 'placeholder' }, true),
     ).toThrow('Public environment configuration is invalid');
+  });
+  it('requires production Auth and rejects private keys and unapproved provider origins', () => {
+    const config = { VITE_API_BASE_URL: 'https://api.example.invalid/api/v1' };
+    expect(() => parseEnvironment(config, false)).toThrow(/SUPABASE/);
+    expect(() =>
+      parseEnvironment(
+        {
+          ...config,
+          VITE_SUPABASE_URL: 'https://example.supabase.co',
+          VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_secret_fixture_only',
+        },
+        false,
+      ),
+    ).toThrow(/SUPABASE/);
+    expect(() =>
+      parseEnvironment(
+        {
+          ...config,
+          VITE_SUPABASE_URL: 'https://supabase.co.example.invalid',
+          VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_offline_example',
+        },
+        false,
+      ),
+    ).toThrow(/approved/);
   });
 });

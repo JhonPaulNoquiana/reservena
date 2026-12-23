@@ -24,20 +24,32 @@ interface RequestOptions {
 
 const problem = z.object({ code: z.string().max(100) });
 
-export function createApiClient(baseUrl: string) {
+export function createApiClient(baseUrl: string, accessToken?: string) {
+  const base = new URL(baseUrl);
+  if (
+    accessToken &&
+    (base.username ||
+      base.password ||
+      base.search ||
+      base.hash ||
+      !['http:', 'https:'].includes(base.protocol) ||
+      (base.protocol === 'http:' &&
+        !['localhost', '127.0.0.1', '[::1]'].includes(base.hostname)))
+  ) {
+    throw new Error('Authenticated requests require the configured HTTPS API.');
+  }
   return {
     async request<T>(
       path: string,
       schema: z.ZodType<T>,
       options: RequestOptions = {},
     ): Promise<T> {
-      if (
-        !path.startsWith('/') ||
-        path.startsWith('//') ||
-        path.includes('..') ||
-        /[?#]/.test(path)
-      ) {
+      if (!/^\/[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*$/.test(path)) {
         throw new Error('API paths must be relative resource paths.');
+      }
+      const destination = new URL(base.href.replace(/\/$/, '') + path);
+      if (destination.origin !== base.origin) {
+        throw new Error('API destination differs from the configured origin.');
       }
       const controller = new AbortController();
       let timedOut = false;
@@ -49,10 +61,11 @@ export function createApiClient(baseUrl: string) {
         controller.abort();
       }, options.timeoutMs ?? 5000);
       try {
-        const response = await fetch(`${baseUrl}${path}`, {
+        const response = await fetch(destination.href, {
           method: options.method ?? 'GET',
           headers: {
             Accept: 'application/json',
+            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
             ...(options.body === undefined
               ? {}
               : { 'Content-Type': 'application/json' }),
@@ -60,6 +73,7 @@ export function createApiClient(baseUrl: string) {
           signal: controller.signal,
           cache: 'no-store',
           credentials: 'omit',
+          ...(accessToken ? { redirect: 'error' as const } : {}),
           ...(options.body === undefined
             ? {}
             : { body: JSON.stringify(options.body) }),

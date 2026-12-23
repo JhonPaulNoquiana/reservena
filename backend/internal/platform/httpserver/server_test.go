@@ -77,6 +77,39 @@ func TestRoutingErrors(t *testing.T) {
 	}
 }
 
+func TestAccountRoutingAndPreflights(t *testing.T) {
+	handler := fixture(t)
+	for _, tc := range []struct {
+		name, method, path, requestMethod, requestHeaders string
+		status                                            int
+	}{
+		{"disabled", "GET", "/api/v1/auth/me", "", "", 503},
+		{"account_get", "OPTIONS", "/api/v1/auth/me", "GET", "authorization", 204},
+		{"profile_sync", "OPTIONS", "/api/v1/auth/profile/sync", "POST", "authorization,content-type", 204},
+		{"post_elsewhere", "OPTIONS", "/api/v1/auth/memberships", "POST", "authorization", 403},
+		{"public_bearer_preflight", "OPTIONS", "/api/v1/health", "GET", "authorization", 403},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(tc.method, tc.path, nil)
+			req.Header.Set("Origin", "http://localhost:5173")
+			req.Header.Set("Access-Control-Request-Method", tc.requestMethod)
+			req.Header.Set("Access-Control-Request-Headers", tc.requestHeaders)
+			out := httptest.NewRecorder()
+			handler.ServeHTTP(out, req)
+			if out.Code != tc.status {
+				t.Fatalf("expected HTTP %d, got %d", tc.status, out.Code)
+			}
+			if tc.status == 204 && (!strings.Contains(out.Header().Get("Access-Control-Allow-Headers"), "Authorization") ||
+				out.Header().Get("Access-Control-Allow-Methods") != tc.requestMethod) {
+				t.Fatal("account preflight did not allow the intended bearer request")
+			}
+			if tc.status == 503 && !strings.Contains(out.Body.String(), "auth_disabled") {
+				t.Fatal("disabled account state was not reported")
+			}
+		})
+	}
+}
+
 func TestCORS(t *testing.T) {
 	for _, tc := range []struct {
 		name, origin, method, requested, headers string

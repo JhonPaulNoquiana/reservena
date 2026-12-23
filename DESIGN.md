@@ -34,6 +34,10 @@ Full-height open layout, 6px top emerald rule, max-width 1312px and fluid 24–6
 
 Use shadcn Button for genuine actions; native semantics for layout and status text, with decorative Lucide RefreshCw hidden from assistive technology. No container cards or decorative icons. Pending check: “Checking backend…”; verified success: “Backend connected”; network failure: “Backend unavailable”; timeout and invalid-response errors are explicit. “Check again” performs one actual request and is disabled while it is pending. Error boundary and not-found pages provide a working return-home link.
 
+## Authentication and account
+
+The authentication pages reuse the welcome page's type, forest, emerald and amber. On desktop, a short brand headline anchors the left column while the form occupies a readable measure on the right. Below 768px the form stands alone under the shared header. Forms use explicit labels, field-level validation, a 44px password visibility control and a full-width submit button. Recovery, verification and account errors explain the next available action. Keep the account page open and list actual memberships with scoped access details. The header shows Sign in or Account only when this deployment configures Auth.
+
 ## Interaction and accessibility
 
 No decorative motion. Control color transitions last 150ms and respect reduced motion. Keyboard focus is visible; controls have >=44px touch targets. Status is a polite live region and always includes text rather than color alone. Skip link targets the main region. Large headline contrast uses forest; emerald/amber are not used for small low-contrast text. Production does not load or render the development health panel. Check all widths required in AGENTS.md, keyboard focus, reduced motion, console/network behavior and production output.

@@ -3,6 +3,6 @@ WORKDIR /app
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-RUN go build -o /usr/local/bin/reservena-api ./cmd/api && go build -o /usr/local/bin/reservena-dbcheck ./cmd/dbcheck && go build -tags=integration -o /usr/local/bin/test-fixtures ./testsupport
+RUN go build -o /usr/local/bin/reservena-api ./cmd/api && go build -o /usr/local/bin/reservena-dbcheck ./cmd/dbcheck && go build -tags=integration -o /usr/local/bin/test-fixtures ./testsupport && go build -tags=integration -o /usr/local/bin/migrate-local ./cmd/migrate-local
 ENV GOCACHE=/tmp/go-build
 CMD ["go", "test", "-tags=integration", "-race", "-count=1", "-json", "./..."]

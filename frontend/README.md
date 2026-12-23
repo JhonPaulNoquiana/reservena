@@ -1,12 +1,12 @@
 # ReserveNa frontend
 
-Commit 02 is a React/Vite foundation with a responsive welcome page, safe router errors, not-found page, development-only validated health status/retry, TanStack Query and a centralized API client. No business forms, authentication or marketplace functionality is implemented. React Hook Form and its Zod resolver are installed for later forms and not artificially used on this no-form page.
+ReserveNa uses React, Vite, TanStack Query and a centralized API client. Commit 05 adds Supabase Auth using the official JavaScript SDK 2.121.0 and React Hook Form/Zod. The account, verification and recovery routes and local test commands are documented in [authentication](../docs/authentication.md).
 
 Use Node 24.x >=24.13.0 and npm 11.x. From this directory: `npm ci`, then `npm run dev`; open http://localhost:5173. The default API is http://localhost:8080/api/v1. For an override, set VITE_API_BASE_URL before startup, or copy [.env.example](.env.example) to an ignored .env.local. VITE-prefixed values are public and embedded in browser builds. Configuration validation rejects unapproved VITE keys, URLs with credentials/query/fragment, and HTTP production URLs without echoing raw values.
 
-Verification: `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm run test:run`; `npm run format` applies formatting. For `npm run build`, explicitly set VITE_API_BASE_URL to a trusted HTTPS API URL (or https://api.example.invalid/api/v1 for offline verification). `npm run preview` serves the build on 5173 after stopping the dev server. Static production hosting must rewrite unknown app routes to index.html; server/API paths must remain separate. Production omits the development health module and makes no health requests from the welcome page.
+Verification uses `npm run format:check`, `npm run lint`, `npm run typecheck` and `npm run test:run`. Set an approved HTTPS API origin, Supabase URL and publishable key for `npm run build`. Use the synthetic build settings in [CI](../.github/workflows/ci.yml) for offline verification. Static hosting must route app paths to index.html and preserve distinct API paths. Production omits the development health panel.
 
-Vitest/React Testing Library tests use deterministic network mocks. The API client validates schemas, handles network/HTTP/invalid JSON/timeouts/cancellation, sends no stored credentials, and never retries mutations automatically. Query retry and focus-refetch are disabled; concurrent health consumers share their query key and stale cache. Providers create isolated QueryClients per app/test mount.
+Vitest/React Testing Library tests use deterministic network mocks. The API client validates schemas and binds bearer requests to the configured origin. It omits cookies and refuses redirects for authenticated requests. Query retries are disabled and account queries are scoped by subject and tenant. Providers create isolated QueryClients per app/test mount.
 
 Path alias @ maps to src in TypeScript, Vite, Vitest and shadcn config. The official shadcn Radix Button is source-controlled and adapted for a 44px small-button target. Styling follows [DESIGN.md](../DESIGN.md) and [UI.md](../UI.md); Manrope's Latin font is served locally from its locked Fontsource package. Tailwind v4 uses the Vite plugin and CSS theme variables, not a legacy config file. Strict TypeScript also enables checked indexing and exact optional property types.
 
@@ -16,6 +16,7 @@ TypeScript 6.0.3 is intentionally used because the selected typescript-eslint su
 | ---------------------------- | ------- | --------------- |
 | @fontsource-variable/manrope | 5.3.2   | dependencies    |
 | @hookform/resolvers          | 7.0.13  | dependencies    |
+| @supabase/supabase-js        | 2.121.0 | dependencies    |
 | @tanstack/react-query        | 5.108.7 | dependencies    |
 | class-variance-authority     | 0.7.1   | dependencies    |
 | clsx                         | 2.1.1   | dependencies    |
